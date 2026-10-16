@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign Up — Campus Space</title>
+  <link rel="stylesheet" href="css/signup.css" />
+</head>
+<body>
+
+  <div class="background"></div>
+  <div class="glass-overlay"></div>
+
+  <header class="navbar">
+    <a href="index.html" class="logo">
+      <span class="logo-mark">CS</span>
+      <span class="logo-text">Campus Space</span>
+    </a>
+
+    <nav class="nav-actions">
+      <a href="login.html" class="btn btn-ghost">Login</a>
+      <a href="signup.html" class="btn btn-primary">Sign Up</a>
+    </nav>
+  </header>
+
+  <main class="auth-wrapper">
+    <div class="auth-card">
+
+      <h2 class="auth-title">Create your account</h2>
+      <p class="auth-subtitle">Choose your role to get started</p>
+
+      <!-- Tab switcher -->
+      <div class="tabs">
+        <button type="button" class="tab active" data-role="student">Student</button>
+        <button type="button" class="tab" data-role="staff">Staff</button>
+      </div>
+
+      <form id="signupForm" class="auth-form">
+
+        <!-- Common fields -->
+        <div class="row-2">
+          <div class="field">
+            <label for="firstName">First Name</label>
+            <input type="text" id="firstName" name="firstName" required />
+          </div>
+          <div class="field">
+            <label for="lastName">Last Name</label>
+            <input type="text" id="lastName" name="lastName" required />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="email">Email</label>
+          <input
+            type="email"
+            id="email"
+            name="email"
+            placeholder="you@tut4life.ac.za"
+            required
+          />
+          
+        </div>
+
+        <div class="field">
+          <label for="phoneNumber">Phone Number</label>
+          <input type="tel" id="phoneNumber" name="phoneNumber" placeholder="072 123 4567" />
+        </div>
+
+        <!-- ============ STUDENT-ONLY ============ -->
+        <div class="role-fields" id="studentFields">
+
+          <div class="field">
+            <label for="studentNumber">Student Number</label>
+            <input type="text" id="studentNumber" name="studentNumber" placeholder="e.g. 221234567" />
+          </div>
+
+          <div class="field">
+            <label for="course">Course</label>
+            <input type="text" id="course" name="course" placeholder="e.g. Diploma in IT" />
+          </div>
+
+          <div class="row-2">
+            <div class="field">
+              <label for="yearOfStudy">Year of Study</label>
+              <select id="yearOfStudy" name="yearOfStudy">
+                <option value="">Select</option>
+                <option value="1">1st Year</option>
+                <option value="2">2nd Year</option>
+                <option value="3">3rd Year</option>
+                <option value="4">4th Year</option>
+                <option value="5">5th Year</option>
+                <option value="6">6th Year</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="facultyStudent">Faculty</label>
+              <select id="facultyStudent" name="faculty">
+              <option>Faculty of Arts and Design</option> 
+              <option>Faculty of Economics and Finance</option>
+              <option>Faculty of Engineering and the Built Environment</option>
+              <option>Faculty of Humanities</option>
+              <option>Faculty of Information and Communication Technology</option>
+              <option>Faculty of Management Sciences</option>
+              <option>Faculty of Science</option>
+              <option>Tshwane School for Business and Society</option> </select>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="campusStudent">Campus</label>
+            <select id="campusStudent" name="campus">
+              <option value="">Select</option> 
+              <option>Arcadia</option>
+              <option>eMalahleni</option> 
+               <option>Garankuwa</option>
+              <option>Mbombela</option>
+              <option>Pretoria</option>
+              <option>Polokwane</option>
+              <option>Soshanguve North</option>
+              <option>Soshanguve South</option>
+            </select>
+          </div>
+
+        </div>
+
+        <!-- ============ STAFF-ONLY ============ -->
+        <div class="role-fields hidden" id="staffFields">
+
+          <div class="field">
+            <label for="staffNumber">Staff Number</label>
+            <input type="text" id="staffNumber" name="staffNumber" placeholder="e.g. STF123456" />
+          </div>
+
+          <div class="field">
+            <label for="department">Department</label>
+            <input type="text" id="department" name="department" placeholder="e.g. Computer Science" />
+          </div>
+
+          <div class="field">
+            <label for="facultyStaff">Faculty</label>
+            <select id="facultyStaff" name="facultyStaff">
+              <option value="">Select</option>
+              <option>Faculty of Arts and Design</option> 
+              <option>Faculty of Economics and Finance</option>
+              <option>Faculty of Engineering and the Built Environment</option>
+              <option>Faculty of Humanities</option>
+              <option>Faculty of Information and Communication Technology</option>
+              <option>Faculty of Management Sciences</option>
+              <option>Faculty of Science</option>
+              <option>Tshwane School for Business and Society</option> </select>
+          </div>
+
+        </div>
+        <!-- ==================================== -->
+
+        <div class="row-2">
+          <div class="field">
+            <label for="password">Password</label>
+            <input type="password" id="password" name="password" placeholder="••••••••" required />
+          </div>
+          <div class="field">
+            <label for="confirmPassword">Confirm Password</label>
+            <input type="password" id="confirmPassword" name="confirmPassword" placeholder="••••••••" required />
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block">Create Account</button>
+
+        <p class="auth-footer">
+          Already have an account?
+          <a href="login.html" class="link-small">Log in</a>
+        </p>
+
+        <div id="errorBox" class="error-box hidden"></div>
+        <div id="successBox" class="success-box hidden"></div>
+
+      </form>
+
+    </div>
+  </main>
+
+  <footer class="footer">
+    <p>© 2026 Campus Space · Tshwane University of Technology</p>
+  </footer>
+
+  <script src="js/signup.js"></script>
+</body>
+</html>

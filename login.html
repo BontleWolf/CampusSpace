@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login — Campus Space</title>
+  <link rel="stylesheet" href="css/login.css" />
+</head>
+<body>
+
+  <!-- Background image -->
+  <div class="background"></div>
+
+  <!-- Glass overlay -->
+  <div class="glass-overlay"></div>
+
+  <!-- Navbar (same as landing) -->
+  <header class="navbar">
+    <a href="index.html" class="logo">
+      <span class="logo-mark">CS</span>
+      <span class="logo-text">Campus Space</span>
+    </a>
+
+    <nav class="nav-actions">
+      <a href="login.html" class="btn btn-ghost">Login</a>
+      <a href="signup.html" class="btn btn-primary">Sign Up</a>
+    </nav>
+  </header>
+
+  <!-- Centered login card -->
+  <main class="auth-wrapper">
+    <div class="auth-card">
+
+      <h2 class="auth-title">Welcome back</h2>
+      <p class="auth-subtitle">Log in to your Campus Space account</p>
+
+      <!-- Tab switcher -->
+      <div class="tabs">
+        <button type="button" class="tab active" data-role="student">Student</button>
+        <button type="button" class="tab" data-role="staff">Staff</button>
+      </div>
+
+      <!-- Login form -->
+      <form id="loginForm" class="auth-form">
+
+        <div class="field">
+          <label for="email">Email</label>
+          <input type="email" id="email" name="email" placeholder="you@tut4life.ac.za" required />
+        </div>
+
+        <div class="field">
+          <label for="password">Password</label>
+          <input type="password" id="password" name="password" placeholder="••••••••" required />
+        </div>
+
+        <div class="row-between">
+          <label class="remember">
+            <input type="checkbox" id="remember" />
+            <span>Remember me</span>
+          </label>
+          <a href="#" class="link-small">Forgot password?</a>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block">Log In</button>
+
+        <p class="auth-footer">
+          Don't have an account?
+          <a href="signup.html" class="link-small">Sign up</a>
+        </p>
+
+        <div id="errorBox" class="error-box hidden"></div>
+
+      </form>
+
+    </div>
+  </main>
+
+  <footer class="footer">
+    <p>© 2026 Campus Space · Tshwane University of Technology</p>
+  </footer>
+
+  <script src="js/login.js"></script>
+</body>
+</html>
