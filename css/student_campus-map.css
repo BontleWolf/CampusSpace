@@ -1,0 +1,196 @@
+/* ============================================================
+   Map card
+   ============================================================ */
+.map-card {
+  padding: 20px 22px 24px;
+}
+
+/* Tab switcher */
+.map-tabs {
+  display: flex;
+  gap: 4px;
+  background: rgba(0, 0, 0, 0.04);
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  padding: 4px;
+  margin-bottom: 18px;
+  width: fit-content;
+}
+
+.map-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.map-tab svg { color: var(--ink-dim); }
+
+.map-tab:hover {
+  color: var(--ink);
+}
+
+.map-tab:hover svg {
+  color: var(--tut-red);
+}
+
+.map-tab.active {
+  background: var(--tut-red);
+  color: var(--white);
+  box-shadow: 0 4px 14px rgba(210, 35, 42, 0.35);
+}
+
+.map-tab.active svg {
+  color: var(--white);
+}
+
+/* Viewport */
+.map-viewport {
+  position: relative;
+  width: 100%;
+  height: 520px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--border-soft);
+  background: rgba(0, 0, 0, 0.03);
+  margin-bottom: 16px;
+}
+
+.map-frame {
+  position: absolute;
+  inset: 0;
+  display: none;
+}
+
+.map-frame.active {
+  display: block;
+}
+
+.map-frame iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+/* Placeholder shown until API key is set */
+.map-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  background: linear-gradient(135deg, #f5f5f5, #eaeaea);
+  color: var(--ink-dim);
+  padding: 20px;
+  z-index: 2;
+}
+
+.map-placeholder svg {
+  color: rgba(210, 35, 42, 0.4);
+  margin-bottom: 6px;
+}
+
+.map-placeholder p {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  margin: 0;
+}
+
+.map-placeholder small {
+  font-size: 12.5px;
+  color: var(--ink-dim);
+}
+
+/* Hint text */
+.map-hint {
+  font-size: 13px;
+  color: var(--ink-dim);
+  text-align: center;
+  margin-bottom: 20px;
+  line-height: 1.6;
+}
+
+.map-hint strong {
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+/* Quick places */
+.quick-places {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.quick-place-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid var(--border-soft);
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  text-align: left;
+}
+
+.quick-place-btn svg {
+  color: var(--tut-red);
+  flex-shrink: 0;
+}
+
+.quick-place-btn:hover {
+  background: rgba(210, 35, 42, 0.08);
+  border-color: rgba(210, 35, 42, 0.25);
+  color: var(--tut-red);
+  transform: translateY(-1px);
+}
+
+/* ============================================================
+   Responsive
+   ============================================================ */
+@media (max-width: 640px) {
+  .map-tabs {
+    width: 100%;
+  }
+  .map-tab {
+    flex: 1;
+    justify-content: center;
+    padding: 10px 12px;
+    font-size: 13px;
+  }
+  .map-tab span {
+    display: none;
+  }
+  .map-viewport {
+    height: 380px;
+  }
+  .quick-places {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .quick-place-btn {
+    font-size: 12px;
+    padding: 10px 12px;
+  }
+}
