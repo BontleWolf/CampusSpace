@@ -1,0 +1,204 @@
+/* ============================================================
+   Map card
+   ============================================================ */
+.map-card {
+  padding: 20px 22px 24px;
+}
+
+/* Toolbar */
+.map-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding-bottom: 16px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--border-soft);
+  flex-wrap: wrap;
+}
+
+.map-legend {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  font-weight: 500;
+}
+
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.dot-building { background: #2563EB; }
+.dot-lab      { background: #7C3AED; }
+.dot-service  { background: #16A34A; }
+.dot-venue    { background: #EA580C; }
+
+.map-stats {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-dim);
+  padding: 6px 12px;
+  background: rgba(0, 0, 0, 0.04);
+  border-radius: 20px;
+}
+
+.map-stats span {
+  color: var(--tut-red);
+  font-weight: 800;
+  font-size: 14px;
+  margin-right: 4px;
+}
+
+/* Viewport */
+.map-viewport {
+  width: 100%;
+  height: 520px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--border-soft);
+  background: rgba(0, 0, 0, 0.03);
+  margin-bottom: 16px;
+  position: relative;
+}
+
+#campusMap {
+  width: 100%;
+  height: 100%;
+}
+
+/* Hint text */
+.map-hint {
+  font-size: 13px;
+  color: var(--ink-dim);
+  text-align: center;
+  line-height: 1.6;
+}
+
+/* Custom Leaflet popup styling */
+.leaflet-popup-content-wrapper {
+  border-radius: 12px !important;
+  padding: 0 !important;
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18) !important;
+}
+
+.leaflet-popup-content {
+  margin: 0 !important;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
+  font-size: 13px !important;
+  line-height: 1.5 !important;
+}
+
+.map-popup {
+  padding: 14px 16px 12px;
+  min-width: 220px;
+}
+
+.map-popup-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ink);
+  margin-bottom: 4px;
+  line-height: 1.3;
+}
+
+.map-popup-category {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+
+.map-popup-category.cat-building { background: rgba(37, 99, 235, 0.12); color: #2563EB; }
+.map-popup-category.cat-lab      { background: rgba(124, 58, 237, 0.12); color: #7C3AED; }
+.map-popup-category.cat-service  { background: rgba(22, 163, 74, 0.12); color: #16A34A; }
+.map-popup-category.cat-venue    { background: rgba(234, 88, 12, 0.12); color: #EA580C; }
+
+.map-popup-desc {
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  line-height: 1.5;
+  margin-bottom: 10px;
+}
+
+.map-popup-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-soft);
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+
+.map-popup-meta strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Custom Leaflet marker override */
+.leaflet-marker-icon.custom-pin {
+  background: transparent;
+  border: none;
+}
+
+.map-pin-marker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+  border: 2px solid white;
+}
+
+.map-pin-marker .pin-inner {
+  transform: rotate(45deg);
+  color: white;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.map-pin-marker.cat-building { background: #2563EB; }
+.map-pin-marker.cat-lab      { background: #7C3AED; }
+.map-pin-marker.cat-service  { background: #16A34A; }
+.map-pin-marker.cat-venue    { background: #EA580C; }
+
+/* ============================================================
+   Responsive
+   ============================================================ */
+@media (max-width: 640px) {
+  .map-toolbar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .map-viewport {
+    height: 380px;
+  }
+  .map-legend {
+    gap: 10px;
+  }
+  .legend-item {
+    font-size: 11.5px;
+  }
+}

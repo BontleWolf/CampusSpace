@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Approvals — Campus Space Admin</title>
+  <link rel="stylesheet" href="css/student_dashboard.css" />
+  <link rel="stylesheet" href="css/admin_approvals.css" />
+</head>
+<body>
+
+  <!-- Top bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="sidebarToggle" class="icon-btn" aria-label="Toggle sidebar">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="3" y1="6" x2="21" y2="6"/>
+          <line x1="3" y1="12" x2="21" y2="12"/>
+          <line x1="3" y1="18" x2="21" y2="18"/>
+        </svg>
+      </button>
+
+      <a href="admin_dashboard.html" class="brand">
+        <span class="brand-mark">CS</span>
+        <span class="brand-text">Campus Space · Admin</span>
+      </a>
+    </div>
+
+    <div class="topbar-right">
+      <button class="icon-btn" aria-label="Notifications">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+          <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+        </svg>
+        <span class="badge-dot"></span>
+      </button>
+
+      <div class="avatar admin-avatar">A</div>
+    </div>
+  </header>
+
+  <!-- Sidebar -->
+  <aside id="sidebar" class="sidebar">
+    <nav class="nav-list">
+      <a href="admin_dashboard.html" class="nav-item">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+          <polyline points="9 22 9 12 15 12 15 22"/>
+        </svg>
+        <span>Dashboard</span>
+      </a>
+
+      <a href="admin_approvals.html" class="nav-item active">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 11l3 3L22 4"/>
+          <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+        </svg>
+        <span>Approvals</span>
+        <span class="nav-badge" id="pendingBadge">0</span>
+      </a>
+
+      <a href="admin_users.html" class="nav-item">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+          <circle cx="9" cy="7" r="4"/>
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+          <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+        </svg>
+        <span>Users</span>
+      </a>
+
+      <a href="admin_content.html" class="nav-item">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        </svg>
+        <span>Content</span>
+      </a>
+
+      <a href="admin_events.html" class="nav-item">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+        </svg>
+        <span>Events</span>
+      </a>
+
+      <a href="admin_news.html" class="nav-item">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/>
+          <path d="M18 14h-8"/>
+          <path d="M15 18h-5"/>
+          <path d="M10 6h8v4h-8z"/>
+        </svg>
+        <span>News</span>
+      </a>
+
+      
+      <a href="admin_audit.html" class="nav-item">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <line x1="16" y1="13" x2="8" y2="13"/>
+          <line x1="16" y1="17" x2="8" y2="17"/>
+        </svg>
+        <span>Audit Log</span>
+      </a>
+
+      <div class="nav-divider"></div>
+
+            <a href="admin_profile.html" class="nav-item">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+          <circle cx="12" cy="7" r="4"/>
+        </svg>
+        <span>My Profile</span>
+      </a>
+
+      <a href="index.html" class="nav-item logout">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+          <polyline points="16 17 21 12 16 7"/>
+          <line x1="21" y1="12" x2="9" y2="12"/>
+        </svg>
+        <span>Log out</span>
+      </a>
+    </nav>
+  </aside>
+
+  <!-- Main -->
+  <main id="main" class="main">
+
+    <section class="welcome">
+      <div class="welcome-row">
+        <div>
+          <h1>Account Approvals</h1>
+          <p class="welcome-sub">
+            Review new signups before they gain access · <span id="pendingCount" class="accent">0 pending</span>
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab switcher -->
+    <div class="approval-tabs">
+      <button class="approval-tab active" data-tab="pending">
+        Pending
+        <span class="tab-count" id="pendingTabCount">0</span>
+      </button>
+      <button class="approval-tab" data-tab="rejected">
+        Rejected
+        <span class="tab-count" id="rejectedTabCount">0</span>
+      </button>
+    </div>
+
+    <!-- Search + filters -->
+    <div class="approval-toolbar">
+      <div class="search-wrap">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input type="text" id="searchInput" class="search-input" placeholder="Search by name, email, or student/staff number…" />
+      </div>
+
+      <div class="filter-bar">
+        <button class="filter-tab active" data-filter="all">All</button>
+        <button class="filter-tab" data-filter="student">Students</button>
+        <button class="filter-tab" data-filter="staff">Staff</button>
+      </div>
+    </div>
+
+    <!-- Bulk actions bar -->
+    <div class="bulk-bar hidden" id="bulkBar">
+      <div class="bulk-info">
+        <span id="selectedCount">0</span> selected
+      </div>
+      <div class="bulk-actions">
+        <button class="btn-ghost-dark" id="clearSelectionBtn">Clear</button>
+        <button class="btn-approve-bulk" id="bulkApproveBtn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"/>
+          </svg>
+          Approve Selected
+        </button>
+      </div>
+    </div>
+
+    <!-- Pending list -->
+    <section class="approval-list" id="pendingList"></section>
+
+    <!-- Rejected list -->
+    <section class="approval-list hidden" id="rejectedList"></section>
+
+    <!-- Empty states -->
+    <div id="emptyPending" class="empty-state hidden">
+      <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+        <polyline points="22 4 12 14.01 9 11.01"/>
+      </svg>
+      <h3>All caught up!</h3>
+      <p>No pending approvals. Everything is up to date.</p>
+    </div>
+
+    <div id="emptyRejected" class="empty-state hidden">
+      <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/>
+        <line x1="15" y1="9" x2="9" y2="15"/>
+        <line x1="9" y1="9" x2="15" y2="15"/>
+      </svg>
+      <h3>No rejected accounts</h3>
+      <p>Rejected accounts will appear here.</p>
+    </div>
+
+  </main>
+
+  <!-- Reject reason modal -->
+  <div class="modal-backdrop hidden" id="rejectModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Reject Account</h2>
+        <button class="modal-close" id="closeReject" aria-label="Close">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <p class="reject-intro" id="rejectIntro">Rejecting <strong></strong></p>
+        <p class="reject-hint">The user will be notified with the reason. They can re-apply.</p>
+
+        <div class="field">
+          <label for="rejectReason">Reason for rejection</label>
+          <select id="rejectReason" required>
+            <option value="">Select a reason…</option>
+            <option value="invalid-credentials">Invalid student/staff number</option>
+            <option value="email-mismatch">Email does not match records</option>
+            <option value="duplicate">Duplicate account</option>
+            <option value="incomplete">Incomplete or false information</option>
+            <option value="not-enrolled">Not currently enrolled/employed</option>
+            <option value="other">Other (specify below)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="rejectNotes">Additional notes (optional)</label>
+          <textarea id="rejectNotes" rows="3" placeholder="Any extra context for the user…" maxlength="300"></textarea>
+        </div>
+
+        <div id="rejectError" class="error-box hidden"></div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-ghost-dark" id="cancelReject">Cancel</button>
+          <button type="button" class="btn-reject" id="confirmRejectBtn">Continue</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- User detail modal -->
+  <div class="modal-backdrop hidden" id="detailModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="detailTitle">User Details</h2>
+        <button class="modal-close" id="closeDetail" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="detailBody"></div>
+        <div class="modal-actions" id="detailActions"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom confirm modal -->
+  <div class="modal-backdrop hidden" id="confirmModal">
+    <div class="modal modal-small">
+      <div class="modal-header">
+        <h2 id="confirmTitle">Confirm Action</h2>
+        <button class="modal-close" id="closeConfirm" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="confirm-message" id="confirmMessage">Are you sure?</p>
+        <div class="modal-actions">
+          <button type="button" class="btn-ghost-dark" id="cancelConfirm">Cancel</button>
+          <button type="button" class="btn-primary-red" id="confirmBtn">Confirm</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/admin_approvals.js"></script>
+</body>
+</html>

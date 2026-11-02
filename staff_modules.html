@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Modules — Campus Space</title>
+  <link rel="stylesheet" href="css/student_dashboard.css" />
+  <link rel="stylesheet" href="css/staff_modules.css" />
+</head>
+<body>
+
+  <!-- Top bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="sidebarToggle" class="icon-btn" aria-label="Toggle sidebar">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="3" y1="6" x2="21" y2="6"/>
+          <line x1="3" y1="12" x2="21" y2="12"/>
+          <line x1="3" y1="18" x2="21" y2="18"/>
+        </svg>
+      </button>
+
+      <a href="staff_dashboard.html" class="brand">
+        <span class="brand-mark">CS</span>
+        <span class="brand-text">Campus Space</span>
+      </a>
+    </div>
+
+    <div class="topbar-right">
+      <button class="icon-btn" aria-label="Notifications">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+          <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+        </svg>
+        <span class="badge-dot"></span>
+      </button>
+
+      <div class="avatar">N</div>
+    </div>
+  </header>
+
+  <!-- Sidebar -->
+  <aside id="sidebar" class="sidebar">
+    <nav class="nav-list">
+      <a href="staff_dashboard.html" class="nav-item">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+          <polyline points="9 22 9 12 15 12 15 22"/>
+        </svg>
+        <span>Dashboard</span>
+      </a>
+
+      <a href="staff_modules.html" class="nav-item active">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+        </svg>
+        <span>My Modules</span>
+      </a>
+
+      <a href="staff_timetable.html" class="nav-item">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+          <line x1="16" y1="2" x2="16" y2="6"/>
+          <line x1="8" y1="2" x2="8" y2="6"/>
+          <line x1="3" y1="10" x2="21" y2="10"/>
+        </svg>
+        <span>Timetable</span>
+      </a>
+
+      
+
+      <a href="staff_events.html" class="nav-item">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+        </svg>
+        <span>Events</span>
+      </a>
+
+      <a href="staff_news.html" class="nav-item">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/>
+          <path d="M18 14h-8"/>
+          <path d="M15 18h-5"/>
+          <path d="M10 6h8v4h-8z"/>
+        </svg>
+        <span>News</span>
+      </a>
+
+      <a href="staff_directory.html" class="nav-item">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+        </svg>
+        <span>Directory</span>
+      </a>
+
+      <a href="staff_campus-map.html" class="nav-item">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/>
+          <line x1="8" y1="2" x2="8" y2="18"/>
+          <line x1="16" y1="6" x2="16" y2="22"/>
+        </svg>
+        <span>Campus Map</span>
+      </a>
+
+      <div class="nav-divider"></div>
+
+      <a href="staff_profile.html" class="nav-item">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+          <circle cx="12" cy="7" r="4"/>
+        </svg>
+        <span>My Profile</span>
+      </a>
+    </nav>
+
+    <button id="logoutBtn" class="nav-item logout">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+        <polyline points="16 17 21 12 16 7"/>
+        <line x1="21" y1="12" x2="9" y2="12"/>
+      </svg>
+      <span>Log out</span>
+    </button>
+  </aside>
+
+  <!-- Main -->
+  <main id="main" class="main">
+
+    <section class="welcome">
+      <div>
+        <h1>My Modules</h1>
+        <p class="welcome-sub">Modules you're currently teaching · <span id="modulesCount" class="accent">0 modules</span></p>
+      </div>
+    </section>
+
+    <!-- Filter bar -->
+    <section class="filter-bar">
+      <button class="filter-tab active" data-filter="active">Active</button>
+      <button class="filter-tab" data-filter="archived">Archived</button>
+      <button class="filter-tab" data-filter="all">All</button>
+    </section>
+
+    <!-- Modules grid -->
+    <section class="modules-grid" id="modulesGrid"></section>
+
+    <!-- Empty state -->
+    <div id="emptyState" class="empty-state hidden">
+      <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+      </svg>
+      <h3>No modules found</h3>
+      <p>Try a different filter.</p>
+    </div>
+
+  </main>
+
+  <!-- Module detail modal -->
+  <div class="modal-backdrop hidden" id="detailModal">
+    <div class="modal modal-wide">
+      <div class="modal-header">
+        <h2 id="detailTitle">Module</h2>
+        <button class="modal-close" id="closeDetail" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="detailBody"></div>
+        <div class="modal-actions" id="detailActions"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit module modal -->
+  <div class="modal-backdrop hidden" id="editModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Edit Module</h2>
+        <button class="modal-close" id="closeEdit" aria-label="Close">✕</button>
+      </div>
+
+      <form id="editForm" class="modal-body">
+
+        <div class="field">
+          <label for="editCode">Module Code</label>
+          <input type="text" id="editCode" disabled />
+        </div>
+
+        <div class="field">
+          <label for="editName">Module Name</label>
+          <input type="text" id="editName" required />
+        </div>
+
+        <div class="row-2">
+          <div class="field">
+            <label for="editCredits">Credits</label>
+            <input type="number" id="editCredits" min="1" max="50" required />
+          </div>
+          <div class="field">
+            <label for="editSemester">Semester</label>
+            <input type="text" id="editSemester" placeholder="e.g. 2026-S2" required />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="editDescription">Module Description</label>
+          <textarea id="editDescription" rows="3" placeholder="What's this module about?"></textarea>
+        </div>
+
+        <div id="editError" class="error-box hidden"></div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-ghost-dark" id="cancelEdit">Cancel</button>
+          <button type="submit" class="btn-primary-red">Save Changes</button>
+        </div>
+
+      </form>
+    </div>
+  </div>
+
+  <script src="js/staff_modules.js"></script>
+</body>
+</html>
