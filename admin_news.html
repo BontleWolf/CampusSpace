@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>News — Campus Space Admin</title>
+  <link rel="stylesheet" href="css/student_dashboard.css" />
+  <link rel="stylesheet" href="css/admin_news.css" />
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="sidebarToggle" class="icon-btn" aria-label="Toggle sidebar">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="3" y1="6" x2="21" y2="6"/>
+          <line x1="3" y1="12" x2="21" y2="12"/>
+          <line x1="3" y1="18" x2="21" y2="18"/>
+        </svg>
+      </button>
+
+      <a href="admin_dashboard.html" class="brand">
+        <span class="brand-mark">CS</span>
+        <span class="brand-text">Campus Space · Admin</span>
+      </a>
+    </div>
+
+    <div class="topbar-right">
+      <button class="icon-btn" aria-label="Notifications">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+          <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+        </svg>
+        <span class="badge-dot"></span>
+      </button>
+
+      <div class="avatar admin-avatar">A</div>
+    </div>
+  </header>
+
+  <aside id="sidebar" class="sidebar">
+    <nav class="nav-list">
+      <a href="admin_dashboard.html" class="nav-item">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+          <polyline points="9 22 9 12 15 12 15 22"/>
+        </svg>
+        <span>Dashboard</span>
+      </a>
+
+      <a href="admin_approvals.html" class="nav-item">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 11l3 3L22 4"/>
+          <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+        </svg>
+        <span>Approvals</span>
+        <span class="nav-badge" id="pendingBadge">0</span>
+      </a>
+
+      <a href="admin_users.html" class="nav-item">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+          <circle cx="9" cy="7" r="4"/>
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+          <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+        </svg>
+        <span>Users</span>
+      </a>
+
+      <a href="admin_content.html" class="nav-item">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        </svg>
+        <span>Content</span>
+      </a>
+
+      <a href="admin_events.html" class="nav-item">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+        </svg>
+        <span>Events</span>
+      </a>
+
+      <a href="admin_news.html" class="nav-item active">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/>
+          <path d="M18 14h-8"/>
+          <path d="M15 18h-5"/>
+          <path d="M10 6h8v4h-8z"/>
+        </svg>
+        <span>News</span>
+      </a>
+
+      <a href="admin_audit.html" class="nav-item">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <line x1="16" y1="13" x2="8" y2="13"/>
+          <line x1="16" y1="17" x2="8" y2="17"/>
+        </svg>
+        <span>Audit Log</span>
+      </a>
+
+      <div class="nav-divider"></div>
+
+      <a href="admin_profile.html" class="nav-item">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+          <circle cx="12" cy="7" r="4"/>
+        </svg>
+        <span>My Profile</span>
+      </a>
+
+      <a href="index.html" class="nav-item logout">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+          <polyline points="16 17 21 12 16 7"/>
+          <line x1="21" y1="12" x2="9" y2="12"/>
+        </svg>
+        <span>Log out</span>
+      </a>
+    </nav>
+  </aside>
+
+  <main id="main" class="main">
+
+    <section class="welcome">
+      <div class="welcome-row">
+        <div>
+          <h1>News Management</h1>
+          <p class="welcome-sub">
+            Publish official announcements and moderate posts · <span id="newsCount" class="accent">0 posts</span>
+          </p>
+        </div>
+        <button id="createNewsBtn" class="btn-primary-red">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+          Post News
+        </button>
+      </div>
+    </section>
+
+    <!-- Filter tabs -->
+    <section class="filter-bar">
+      <button class="filter-tab active" data-filter="all">All Posts</button>
+      <button class="filter-tab" data-filter="pinned">Pinned</button>
+      <button class="filter-tab" data-filter="mine">My Posts</button>
+      <div class="filter-sep"></div>
+      <button class="filter-tab" data-filter="ict">ICT</button>
+      <button class="filter-tab" data-filter="science">Science</button>
+      <button class="filter-tab" data-filter="engineering">Engineering</button>
+      <button class="filter-tab" data-filter="humanities">Humanities</button>
+      <button class="filter-tab" data-filter="management">Management</button>
+    </section>
+
+    <!-- Search -->
+    <div class="content-toolbar">
+      <div class="search-wrap">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input type="text" id="searchInput" class="search-input" placeholder="Search by title, content, or author…" />
+      </div>
+    </div>
+
+    <!-- News list -->
+    <section class="news-list" id="newsList"></section>
+
+    <!-- Empty state -->
+    <div id="emptyState" class="empty-state hidden">
+      <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/>
+      </svg>
+      <h3>No news posts found</h3>
+      <p>Try a different filter or create your first announcement.</p>
+    </div>
+
+  </main>
+
+  <!-- Create/Edit News modal -->
+  <div class="modal-backdrop hidden" id="createModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modalTitle">Post News</h2>
+        <button class="modal-close" id="closeModal" aria-label="Close">✕</button>
+      </div>
+
+      <form id="createForm" class="modal-body">
+
+        <div class="field">
+          <label for="newsTitle">Title</label>
+          <input type="text" id="newsTitle" placeholder="e.g. Exam timetable released" required maxlength="150" />
+        </div>
+
+        <div class="field">
+          <label for="newsContent">Content</label>
+          <textarea id="newsContent" rows="6" placeholder="Write your announcement here…" required maxlength="2000"></textarea>
+          <small style="color:var(--ink-dim);font-size:12px;display:block;margin-top:6px;">
+            <span id="charCount">0</span> / 2000 characters
+          </small>
+        </div>
+
+        <div class="field">
+          <label for="newsFaculty">Faculty</label>
+          <select id="newsFaculty" required>
+            <option value="">Select</option>
+            <option value="ict">Faculty of ICT</option>
+            <option value="science">Faculty of Science</option>
+            <option value="engineering">Faculty of Engineering</option>
+            <option value="humanities">Faculty of Humanities</option>
+            <option value="management">Faculty of Management Sciences</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label class="checkbox-label">
+            <input type="checkbox" id="newsPinned" />
+            <span>Pin this post (shown at the top of every student's feed)</span>
+          </label>
+        </div>
+
+        <div id="modalError" class="error-box hidden"></div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-ghost-dark" id="cancelModal">Cancel</button>
+          <button type="submit" class="btn-primary-red" id="submitBtn">Post News</button>
+        </div>
+
+      </form>
+    </div>
+  </div>
+
+  <!-- News detail modal -->
+  <div class="modal-backdrop hidden" id="detailModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="detailTitle">Announcement</h2>
+        <button class="modal-close" id="closeDetail" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="detailBody"></div>
+        <div class="modal-actions" id="detailActions"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm modal -->
+  <div class="modal-backdrop hidden" id="confirmModal">
+    <div class="modal modal-small">
+      <div class="modal-header">
+        <h2 id="confirmTitle">Confirm Delete</h2>
+        <button class="modal-close" id="closeConfirm" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="confirm-message" id="confirmMessage">Are you sure?</p>
+        <div class="modal-actions">
+          <button type="button" class="btn-ghost-dark" id="cancelConfirm">Cancel</button>
+          <button type="button" class="btn-danger" id="confirmBtn">Delete</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/admin_news.js"></script>
+</body>
+</html>
