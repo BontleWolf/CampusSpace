@@ -399,6 +399,105 @@ window.addEventListener('load', function() {
 
 
 </script>
+<script>
+window.addEventListener('load', function() {
+  // Change Password modal
+  const pwBtn = document.getElementById('changePasswordBtn');
+  const pwModal = document.getElementById('passwordModal');
+  const closePw = document.getElementById('closePasswordModal');
+  const cancelPw = document.getElementById('cancelPasswordModal');
+  const sendReset = document.getElementById('sendResetBtn');
+  const formStep = document.getElementById('passwordFormStep');
+  const successStep = document.getElementById('passwordSuccessStep');
+  const successMsg = document.getElementById('passwordSuccessMessage');
+  const closeSuccess = document.getElementById('closePasswordSuccess');
+
+  if (!pwBtn) { console.error('changePasswordBtn not found'); return; }
+  if (!pwModal) { console.error('passwordModal not found'); return; }
+
+  pwBtn.addEventListener('click', function() {
+    // Pre-fill the email from localStorage
+    let email = '';
+    try {
+      const a = JSON.parse(localStorage.getItem('adminUser') || '{}');
+      email = a.email || '';
+    } catch (e) {}
+    if (!email) {
+      try {
+        const u = JSON.parse(localStorage.getItem('user') || '{}');
+        email = u.email || '';
+      } catch (e) {}
+    }
+    if (!email) email = 'admin@campusspace.local';
+
+    const emailInput = document.getElementById('resetEmail');
+    if (emailInput) emailInput.value = email;
+
+    // Reset to step 1
+    if (formStep) formStep.classList.remove('hidden');
+    if (successStep) successStep.classList.add('hidden');
+
+    pwModal.classList.remove('hidden');
+  });
+
+  function closePwModal() {
+    pwModal.classList.add('hidden');
+  }
+
+  if (closePw) closePw.addEventListener('click', closePwModal);
+  if (cancelPw) cancelPw.addEventListener('click', closePwModal);
+
+  pwModal.addEventListener('click', function(e) {
+    if (e.target === pwModal) closePwModal();
+  });
+
+  if (sendReset) {
+    sendReset.addEventListener('click', function() {
+      const emailInput = document.getElementById('resetEmail');
+      const email = emailInput ? emailInput.value.trim() : '';
+
+      if (!email || !email.includes('@')) {
+        alert('Please enter a valid email address.');
+        return;
+      }
+
+      sendReset.disabled = true;
+      sendReset.textContent = 'Sending…';
+
+      setTimeout(function() {
+        // Generate demo token
+        const token = 'demo_' + Math.random().toString(36).substring(2, 15) + Date.now().toString(36);
+
+        try {
+          const resets = JSON.parse(localStorage.getItem('campusPasswordResets') || '{}');
+          resets[token] = {
+            email: email,
+            createdAt: new Date().toISOString(),
+            expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString()
+          };
+          localStorage.setItem('campusPasswordResets', JSON.stringify(resets));
+        } catch (e) {}
+
+        console.log('%c🔗 DEMO reset link:', 'color: #D2232A; font-weight: bold; font-size: 14px;');
+        console.log(window.location.origin + '/reset-password.html?token=' + token + '&email=' + encodeURIComponent(email));
+
+        if (successMsg) {
+          successMsg.textContent = 'If an account exists for ' + email + ', a reset link has been sent. Check your inbox (and spam folder).';
+        }
+        if (formStep) formStep.classList.add('hidden');
+        if (successStep) successStep.classList.remove('hidden');
+
+        sendReset.disabled = false;
+        sendReset.textContent = 'Send Reset Link';
+      }, 1000);
+    });
+  }
+
+  if (closeSuccess) {
+    closeSuccess.addEventListener('click', closePwModal);
+  }
+});
+</script>
 
 </body>
 </html>

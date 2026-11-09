@@ -306,19 +306,19 @@
       </div>
 
       <div class="account-actions">
-        <a href="student_forgot-password.html" class="account-action">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-          </svg>
-          <div>
-            <div class="action-title">Change Password</div>
-            <div class="action-sub">Send yourself a reset link</div>
-          </div>
-          <svg class="action-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="9 18 15 12 9 6"/>
-          </svg>
-        </a>
+        <button class="account-action" id="changePasswordBtn" type="button">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+    <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+  </svg>
+  <div>
+    <div class="action-title">Change Password</div>
+    <div class="action-sub">Send a reset link to your email</div>
+  </div>
+  <svg class="action-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="9 18 15 12 9 6"/>
+  </svg>
+</button>
 
         <button class="account-action account-action-danger" id="logoutActionBtn">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -416,6 +416,154 @@
     </div>
   </div>
 
+    <!-- Change Password Modal -->
+  <div class="modal-backdrop hidden" id="passwordModal">
+    <div class="modal modal-small">
+      <div class="modal-header">
+        <h2>Change Password</h2>
+        <button class="modal-close" id="closePasswordModal" aria-label="Close">✕</button>
+      </div>
+
+      <div class="modal-body">
+
+        <div id="passwordFormStep">
+          <p style="font-size: 14px; color: #4a4a4a; line-height: 1.55; margin-bottom: 18px;">
+            We'll send a reset link to your email. Click the link to set a new password.
+          </p>
+
+          <div class="field">
+            <label for="resetEmail">Email Address</label>
+            <input
+              type="email"
+              id="resetEmail"
+              placeholder="you@tut4life.ac.za"
+              required
+            />
+          </div>
+
+          <div id="passwordModalError" class="error-box hidden"></div>
+
+          <div class="modal-actions">
+            <button type="button" class="btn-ghost-dark" id="cancelPasswordModal">Cancel</button>
+            <button type="button" class="btn-primary-red" id="sendResetBtn">Send Reset Link</button>
+          </div>
+        </div>
+
+        <div id="passwordSuccessStep" class="hidden">
+          <div style="display: flex; flex-direction: column; align-items: center; text-align: center; padding: 10px 0 16px;">
+            <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 14px;">
+              <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+              <polyline points="22,6 12,13 2,6"/>
+            </svg>
+            <h3 style="font-size: 18px; font-weight: 800; color: #1a1a1a; margin-bottom: 8px;">Check your inbox</h3>
+            <p style="font-size: 13.5px; color: #4a4a4a; line-height: 1.6; max-width: 340px;" id="passwordSuccessMessage">
+              If an account exists for that email, a reset link has been sent.
+            </p>
+            <p style="font-size: 12.5px; color: #888; margin-top: 10px;">
+              The link expires in 1 hour.
+            </p>
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" class="btn-ghost-dark" id="closePasswordSuccess">Close</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
   <script src="js/student_profile.js"></script>
+
+  <script>
+window.addEventListener('load', function() {
+  const pwBtn = document.getElementById('changePasswordBtn');
+  const pwModal = document.getElementById('passwordModal');
+  const closePw = document.getElementById('closePasswordModal');
+  const cancelPw = document.getElementById('cancelPasswordModal');
+  const sendReset = document.getElementById('sendResetBtn');
+  const formStep = document.getElementById('passwordFormStep');
+  const successStep = document.getElementById('passwordSuccessStep');
+  const successMsg = document.getElementById('passwordSuccessMessage');
+  const closeSuccess = document.getElementById('closePasswordSuccess');
+
+  if (!pwBtn) { console.error('changePasswordBtn not found'); return; }
+  if (!pwModal) { console.error('passwordModal not found'); return; }
+
+  pwBtn.addEventListener('click', function() {
+    let email = '';
+    try {
+      const u = JSON.parse(localStorage.getItem('user') || '{}');
+      email = u.email || '';
+    } catch (e) {}
+    if (!email) email = 'student@tut4life.ac.za';
+
+    const emailInput = document.getElementById('resetEmail');
+    if (emailInput) emailInput.value = email;
+
+    if (formStep) formStep.classList.remove('hidden');
+    if (successStep) successStep.classList.add('hidden');
+
+    pwModal.classList.remove('hidden');
+  });
+
+  function closePwModal() {
+    pwModal.classList.add('hidden');
+  }
+
+  if (closePw) closePw.addEventListener('click', closePwModal);
+  if (cancelPw) cancelPw.addEventListener('click', closePwModal);
+
+  pwModal.addEventListener('click', function(e) {
+    if (e.target === pwModal) closePwModal();
+  });
+
+  if (sendReset) {
+    sendReset.addEventListener('click', function() {
+      const emailInput = document.getElementById('resetEmail');
+      const email = emailInput ? emailInput.value.trim() : '';
+
+      if (!email || !email.includes('@')) {
+        alert('Please enter a valid email address.');
+        return;
+      }
+
+      sendReset.disabled = true;
+      sendReset.textContent = 'Sending…';
+
+      setTimeout(function() {
+        const token = 'demo_' + Math.random().toString(36).substring(2, 15) + Date.now().toString(36);
+
+        try {
+          const resets = JSON.parse(localStorage.getItem('campusPasswordResets') || '{}');
+          resets[token] = {
+            email: email,
+            createdAt: new Date().toISOString(),
+            expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString()
+          };
+          localStorage.setItem('campusPasswordResets', JSON.stringify(resets));
+        } catch (e) {}
+
+        console.log('%c🔗 DEMO reset link:', 'color: #D2232A; font-weight: bold; font-size: 14px;');
+        console.log(window.location.origin + '/reset-password.html?token=' + token + '&email=' + encodeURIComponent(email));
+
+        if (successMsg) {
+          successMsg.textContent = 'If an account exists for ' + email + ', a reset link has been sent. Check your inbox (and spam folder).';
+        }
+        if (formStep) formStep.classList.add('hidden');
+        if (successStep) successStep.classList.remove('hidden');
+
+        sendReset.disabled = false;
+        sendReset.textContent = 'Send Reset Link';
+      }, 1000);
+    });
+  }
+
+  if (closeSuccess) {
+    closeSuccess.addEventListener('click', closePwModal);
+  }
+});
+</script>
+
 </body>
 </html>
