@@ -835,3 +835,18 @@
   background: #b91c1c;
   transform: translateY(-1px);
 }
+
+/* ============================================================
+   Custom confirm modal
+   ============================================================ */
+.confirm-message {
+  font-size: 14.5px;
+  color: var(--ink-soft);
+  line-height: 1.6;
+  margin: 0;
+}
+
+.confirm-message strong {
+  color: var(--ink);
+  font-weight: 700;
+}

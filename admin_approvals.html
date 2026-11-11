@@ -212,13 +212,13 @@
 
   </main>
 
-  <!-- Reject reason modal -->
+  <!-- Reject reason modal 
   <div class="modal-backdrop hidden" id="rejectModal">
     <div class="modal">
       <div class="modal-header">
         <h2>Reject Account</h2>
         <button class="modal-close" id="closeReject" aria-label="Close">✕</button>
-      </div>
+      </div> -->
 
       <div class="modal-body">
         <p class="reject-intro" id="rejectIntro">Rejecting <strong></strong></p>
@@ -266,22 +266,30 @@
     </div>
   </div>
 
-  <!-- Custom confirm modal -->
-  <div class="modal-backdrop hidden" id="confirmModal">
-    <div class="modal modal-small">
-      <div class="modal-header">
-        <h2 id="confirmTitle">Confirm Action</h2>
-        <button class="modal-close" id="closeConfirm" aria-label="Close">✕</button>
+
+  <!-- Custom Confirm Modal -->
+<!-- Custom Confirm/Prompt Modal -->
+<div class="modal-backdrop hidden" id="confirmModal">
+  <div class="modal modal-small">
+    <div class="modal-header">
+      <h2 id="cmTitle">Confirm</h2>
+      <button class="modal-close" id="cmCloseX" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <p class="confirm-message" id="cmMessage">Are you sure?</p>
+
+      <div id="cmInputWrap" class="hidden" style="margin-top: 16px;">
+        <label for="cmInput" style="display:block; font-size:13px; font-weight:600; color: var(--ink-soft); margin-bottom:7px;">Reason</label>
+        <textarea id="cmInput" rows="3" placeholder="Type a reason..." maxlength="300" style="width:100%; padding:12px 14px; border-radius:10px; border:1px solid rgba(0,0,0,0.1); background:rgba(0,0,0,0.03); color:var(--ink); font-size:14px; font-family:inherit; resize:vertical;"></textarea>
       </div>
-      <div class="modal-body">
-        <p class="confirm-message" id="confirmMessage">Are you sure?</p>
-        <div class="modal-actions">
-          <button type="button" class="btn-ghost-dark" id="cancelConfirm">Cancel</button>
-          <button type="button" class="btn-primary-red" id="confirmBtn">Confirm</button>
-        </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-ghost-dark" id="cmCancelBtn">Cancel</button>
+        <button type="button" class="btn-primary-red" id="cmOkBtn">Confirm</button>
       </div>
     </div>
   </div>
+</div>
 
   <script src="js/admin_approvals.js"></script>
 </body>
