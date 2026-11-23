@@ -1,38 +1,50 @@
 // ============================================================
-//  Admin Users — full user list with suspend/delete/role change
+//  Admin Users — fetches from real backend
 // ============================================================
 
+const API = 'http://localhost:8080/api';
+
+function authHeaders() {
+  const token = localStorage.getItem('token');
+  return {
+    'Content-Type': 'application/json',
+    ...(token && { 'Authorization': `Bearer ${token}` })
+  };
+}
+
+function $(id) { return document.getElementById(id); }
+
 // ---------- Element refs ----------
-const sidebar = document.getElementById('sidebar');
-const main = document.getElementById('main');
-const toggleBtn = document.getElementById('sidebarToggle');
-const pendingBadge = document.getElementById('pendingBadge');
-const totalCount = document.getElementById('totalCount');
-const usersTableBody = document.getElementById('usersTableBody');
-const emptyState = document.getElementById('emptyState');
-const searchInput = document.getElementById('searchInput');
-const statusFilter = document.getElementById('statusFilter');
-const roleFilter = document.getElementById('roleFilter');
+const sidebar = $('sidebar');
+const main = $('main');
+const toggleBtn = $('sidebarToggle');
+const pendingBadge = $('pendingBadge');
+const totalCount = $('totalCount');
+const usersTableBody = $('usersTableBody');
+const emptyState = $('emptyState');
+const searchInput = $('searchInput');
+const statusFilter = $('statusFilter');
+const roleFilter = $('roleFilter');
 
-const statApproved = document.getElementById('statApproved');
-const statPending = document.getElementById('statPending');
-const statSuspended = document.getElementById('statSuspended');
-const statRejected = document.getElementById('statRejected');
+const statApproved = $('statApproved');
+const statPending = $('statPending');
+const statSuspended = $('statSuspended');
+const statRejected = $('statRejected');
 
-const detailModal = document.getElementById('detailModal');
-const closeDetail = document.getElementById('closeDetail');
-const detailBody = document.getElementById('detailBody');
-const detailActions = document.getElementById('detailActions');
+const detailModal = $('detailModal');
+const closeDetail = $('closeDetail');
+const detailBody = $('detailBody');
+const detailActions = $('detailActions');
 
-const roleModal = document.getElementById('roleModal');
-const closeRole = document.getElementById('closeRole');
-const cancelRole = document.getElementById('cancelRole');
-const confirmRoleBtn = document.getElementById('confirmRoleBtn');
-const roleIntro = document.getElementById('roleIntro');
-const newRole = document.getElementById('newRole');
+const roleModal = $('roleModal');
+const closeRole = $('closeRole');
+const cancelRole = $('cancelRole');
+const confirmRoleBtn = $('confirmRoleBtn');
+const roleIntro = $('roleIntro');
+const newRole = $('newRole');
 
 // ---------- State ----------
-let users = loadUsers();
+let users = [];
 let searchTerm = '';
 let statusValue = 'all';
 let roleValue = 'all';
@@ -58,39 +70,32 @@ if (window.innerWidth < 900) {
 }
 
 // ============================================================
-//  Load / save
+//  Load users from backend
 // ============================================================
-function loadUsers() {
+async function loadUsers() {
   try {
-    const raw = localStorage.getItem('campusUsers');
-    if (raw) return JSON.parse(raw);
-  } catch {}
-  return [];
-}
+    const res = await fetch(`${API}/admin/users`, { headers: authHeaders() });
 
-function saveUsers() {
-  localStorage.setItem('campusUsers', JSON.stringify(users));
-}
+    if (res.status === 401 || res.status === 403) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      window.location.href = 'login.html';
+      return;
+    }
 
-function logActivity(actionType, description) {
-  try {
-    const log = JSON.parse(localStorage.getItem('campusAuditLog') || '[]');
-    log.push({
-      id: 'a' + Date.now(),
-      adminName: 'Super Admin',
-      actionType,
-      description,
-      timestamp: new Date().toISOString(),
-    });
-    localStorage.setItem('campusAuditLog', JSON.stringify(log));
-  } catch {}
+    if (!res.ok) throw new Error('Failed to load users');
+    users = await res.json();
+    render();
+  } catch (err) {
+    console.error('Load users error:', err);
+    usersTableBody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:20px;color:#dc2626;">Cannot reach server: ${err.message}</td></tr>`;
+  }
 }
 
 // ============================================================
 //  Render
 // ============================================================
 function render() {
-  // Stats
   const pending = users.filter(u => u.status === 'PENDING').length;
   const approved = users.filter(u => u.status === 'APPROVED').length;
   const suspended = users.filter(u => u.status === 'SUSPENDED').length;
@@ -104,7 +109,6 @@ function render() {
   pendingBadge.textContent = pending;
   pendingBadge.setAttribute('data-count', pending);
 
-  // Filter
   let filtered = users;
 
   if (statusValue !== 'all') {
@@ -112,13 +116,7 @@ function render() {
   }
 
   if (roleValue !== 'all') {
-    if (roleValue === 'ADMIN') {
-      filtered = filtered.filter(u => u.role === 'ADMIN' || u.role === 'SUPER_ADMIN' || u.role === 'FACULTY_ADMIN');
-    } else if (roleValue === 'STAFF') {
-      filtered = filtered.filter(u => u.role === 'STAFF' || u.role === 'LECTURER');
-    } else {
-      filtered = filtered.filter(u => u.role === roleValue);
-    }
+    filtered = filtered.filter(u => u.role === roleValue);
   }
 
   if (searchTerm) {
@@ -131,7 +129,6 @@ function render() {
     );
   }
 
-  // Sort newest first
   filtered.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
   totalCount.textContent = `${filtered.length} user${filtered.length === 1 ? '' : 's'}`;
@@ -150,37 +147,25 @@ function render() {
   });
 }
 
-// ============================================================
-//  Create row
-// ============================================================
 function createUserRow(user) {
   const tr = document.createElement('tr');
   tr.dataset.id = user.id;
 
   const isStudent = user.role === 'STUDENT';
-  const isAdmin = user.role === 'ADMIN' || user.role === 'SUPER_ADMIN' || user.role === 'FACULTY_ADMIN';
+  const isAdmin = user.role === 'ADMIN';
   const avatarClass = isStudent ? 'student' : (isAdmin ? 'admin' : 'staff');
   const initials = getInitials(`${user.firstName} ${user.lastName}`);
   const number = isStudent ? (user.studentNumber || '—') : (user.staffNumber || '—');
   const joined = formatDate(user.createdAt);
 
-  const roleLabel = {
-    STUDENT: 'Student',
-    LECTURER: 'Lecturer',
-    STAFF: 'Staff',
-    ADMIN: 'Admin',
-    SUPER_ADMIN: 'Admin',
-    FACULTY_ADMIN: 'Admin',
-  }[user.role] || user.role;
+  const roleLabel = user.role === 'STUDENT' ? 'Student'
+    : user.role === 'STAFF' ? 'Staff'
+    : user.role === 'ADMIN' ? 'Admin'
+    : user.role;
 
-  const roleClass = isStudent ? 'role-student' : (isAdmin ? 'role-admin' : (user.role === 'LECTURER' ? 'role-lecturer' : 'role-staff'));
+  const roleClass = isStudent ? 'role-student' : (isAdmin ? 'role-admin' : 'role-staff');
 
-  const statusLabel = {
-    APPROVED: 'Approved',
-    PENDING: 'Pending',
-    REJECTED: 'Rejected',
-    SUSPENDED: 'Suspended',
-  }[user.status] || user.status;
+  const statusLabel = user.status.charAt(0) + user.status.slice(1).toLowerCase();
 
   tr.innerHTML = `
     <td>
@@ -192,13 +177,9 @@ function createUserRow(user) {
         </div>
       </div>
     </td>
-    <td>
-      <span class="role-badge ${roleClass}">${roleLabel}</span>
-    </td>
+    <td><span class="role-badge ${roleClass}">${roleLabel}</span></td>
     <td class="number-cell">${escapeHtml(number)}</td>
-    <td>
-      <span class="status-badge status-${user.status.toLowerCase()}">${statusLabel}</span>
-    </td>
+    <td><span class="status-badge status-${user.status.toLowerCase()}">${statusLabel}</span></td>
     <td>${joined}</td>
     <td class="actions-cell">
       <button class="row-actions-btn" data-action="menu" title="Actions">
@@ -227,36 +208,21 @@ function openDetail(id) {
   detailTargetId = id;
 
   const isStudent = user.role === 'STUDENT';
-  const isAdmin = user.role === 'ADMIN' || user.role === 'SUPER_ADMIN' || user.role === 'FACULTY_ADMIN';
+  const isAdmin = user.role === 'ADMIN';
   const avatarClass = isStudent ? 'student' : (isAdmin ? 'admin' : 'staff');
   const initials = getInitials(`${user.firstName} ${user.lastName}`);
 
-  const roleLabel = {
-    STUDENT: 'Student',
-    LECTURER: 'Lecturer',
-    STAFF: 'Staff',
-    ADMIN: 'Admin',
-    SUPER_ADMIN: 'Super Admin',
-    FACULTY_ADMIN: 'Faculty Admin',
-  }[user.role] || user.role;
+  const roleLabel = user.role === 'STUDENT' ? 'Student'
+    : user.role === 'STAFF' ? 'Staff'
+    : user.role === 'ADMIN' ? 'Admin'
+    : user.role;
 
-  const roleClass = isStudent ? 'role-student' : (isAdmin ? 'role-admin' : (user.role === 'LECTURER' ? 'role-lecturer' : 'role-staff'));
-
-  const statusLabel = {
-    APPROVED: 'Approved',
-    PENDING: 'Pending',
-    REJECTED: 'Rejected',
-    SUSPENDED: 'Suspended',
-  }[user.status] || user.status;
+  const statusLabel = user.status.charAt(0) + user.status.slice(1).toLowerCase();
 
   let rows = `
     <div class="detail-row">
       <span class="detail-row-label">Email</span>
       <span class="detail-row-value">${escapeHtml(user.email)}</span>
-    </div>
-    <div class="detail-row">
-      <span class="detail-row-label">Faculty</span>
-      <span class="detail-row-value">${escapeHtml(user.faculty || '—')}</span>
     </div>
     <div class="detail-row">
       <span class="detail-row-label">Joined</span>
@@ -270,37 +236,12 @@ function openDetail(id) {
         <span class="detail-row-label">Student Number</span>
         <span class="detail-row-value">${escapeHtml(user.studentNumber || '—')}</span>
       </div>
-      <div class="detail-row">
-        <span class="detail-row-label">Course</span>
-        <span class="detail-row-value">${escapeHtml(user.course || '—')}</span>
-      </div>
-      <div class="detail-row">
-        <span class="detail-row-label">Year</span>
-        <span class="detail-row-value">${user.yearOfStudy || '—'}</span>
-      </div>
-      <div class="detail-row">
-        <span class="detail-row-label">Campus</span>
-        <span class="detail-row-value">${escapeHtml(user.campus || '—')}</span>
-      </div>
     `;
   } else {
     rows += `
       <div class="detail-row">
         <span class="detail-row-label">Staff Number</span>
         <span class="detail-row-value">${escapeHtml(user.staffNumber || '—')}</span>
-      </div>
-      <div class="detail-row">
-        <span class="detail-row-label">Department</span>
-        <span class="detail-row-value">${escapeHtml(user.department || '—')}</span>
-      </div>
-    `;
-  }
-
-  if (user.status === 'SUSPENDED' && user.suspensionReason) {
-    rows += `
-      <div class="detail-row">
-        <span class="detail-row-label">Suspension Reason</span>
-        <span class="detail-row-value" style="color:#dc2626;">${escapeHtml(user.suspensionReason)}</span>
       </div>
     `;
   }
@@ -311,7 +252,7 @@ function openDetail(id) {
       <div>
         <div class="detail-name">${escapeHtml(user.firstName)} ${escapeHtml(user.lastName)}</div>
         <div class="detail-role-line">
-          <span class="role-badge ${roleClass}">${roleLabel}</span>
+          <span class="role-badge ${isStudent ? 'role-student' : (isAdmin ? 'role-admin' : 'role-staff')}">${roleLabel}</span>
           <span class="status-badge status-${user.status.toLowerCase()}">${statusLabel}</span>
         </div>
       </div>
@@ -319,22 +260,22 @@ function openDetail(id) {
     <div class="detail-info-grid">${rows}</div>
   `;
 
-  // Actions based on status
+  // Actions
   const actions = [];
 
-  if (user.status === 'APPROVED') {
+  if (user.status === 'APPROVED' && !isAdmin) {
     actions.push(`<button class="btn-warning" data-action="suspend">Suspend</button>`);
   }
 
   if (user.status === 'SUSPENDED') {
-    actions.push(`<button class="btn-success" data-action="unsuspend">Unsuspend</button>`);
+    actions.push(`<button class="btn-success" data-action="unsuspend">Reactivate</button>`);
   }
 
   if (!isAdmin) {
     actions.push(`<button class="btn-primary-red" data-action="changeRole">Change Role</button>`);
+    actions.push(`<button class="btn-danger" data-action="delete">Delete</button>`);
   }
 
-  actions.push(`<button class="btn-danger" data-action="delete">Delete</button>`);
   actions.push(`<button class="btn-ghost-dark" data-action="close">Close</button>`);
 
   detailActions.innerHTML = actions.join('');
@@ -358,76 +299,89 @@ function closeDetailModal() {
   detailTargetId = null;
 }
 
-closeDetail.addEventListener('click', closeDetailModal);
-detailModal.addEventListener('click', (e) => {
+if (closeDetail) closeDetail.addEventListener('click', closeDetailModal);
+if (detailModal) detailModal.addEventListener('click', (e) => {
   if (e.target === detailModal) closeDetailModal();
 });
 
 // ============================================================
 //  Suspend / Unsuspend
 // ============================================================
-function suspendUser(id) {
+async function suspendUser(id) {
   const user = users.find(u => u.id === id);
   if (!user) return;
 
   const reason = prompt(
-    `Suspend ${user.firstName} ${user.lastName}?\n\nThe user will be logged out immediately and won't be able to log back in until unsuspended.\n\nReason (optional):`
+    `Suspend ${user.firstName} ${user.lastName}?\n\nThey'll be logged out and can't log back in until reactivated.\n\nReason (optional):`,
+    'Suspended by admin'
   );
+  if (reason === null) return;
 
-  if (reason === null) return; // cancelled
-
-  user.status = 'SUSPENDED';
-  user.suspendedAt = new Date().toISOString();
-  user.suspensionReason = reason || 'Suspended by admin';
-
-  saveUsers();
-  logActivity('edit', `suspended the account for ${user.firstName} ${user.lastName}`);
-  closeDetailModal();
-  render();
+  try {
+    const res = await fetch(`${API}/admin/suspend/${id}`, {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ reason }),
+    });
+    if (!res.ok) throw new Error('Suspend failed');
+    closeDetailModal();
+    await loadUsers();
+  } catch (err) {
+    alert('Error: ' + err.message);
+  }
 }
 
-function unsuspendUser(id) {
+async function unsuspendUser(id) {
   const user = users.find(u => u.id === id);
   if (!user) return;
 
   if (!confirm(`Reactivate ${user.firstName} ${user.lastName}?`)) return;
 
-  user.status = 'APPROVED';
-  delete user.suspendedAt;
-  delete user.suspensionReason;
-
-  saveUsers();
-  logActivity('approve', `reactivated the account for ${user.firstName} ${user.lastName}`);
-  closeDetailModal();
-  render();
+  try {
+    const res = await fetch(`${API}/admin/unsuspend/${id}`, {
+      method: 'POST',
+      headers: authHeaders()
+    });
+    if (!res.ok) throw new Error('Unsuspend failed');
+    closeDetailModal();
+    await loadUsers();
+  } catch (err) {
+    alert('Error: ' + err.message);
+  }
 }
 
 // ============================================================
 //  Delete
 // ============================================================
-function deleteUser(id) {
+async function deleteUser(id) {
   const user = users.find(u => u.id === id);
   if (!user) return;
 
-  if (!confirm(`DELETE ${user.firstName} ${user.lastName} permanently?\n\nThis cannot be undone. All their data will be lost.`)) return;
+  if (!confirm(`DELETE ${user.firstName} ${user.lastName} permanently? This cannot be undone.`)) return;
 
-  users = users.filter(u => u.id !== id);
-  saveUsers();
-  logActivity('delete', `deleted the account for ${user.firstName} ${user.lastName}`);
-  closeDetailModal();
-  render();
+  try {
+    const res = await fetch(`${API}/admin/users/${id}`, {
+      method: 'DELETE',
+      headers: authHeaders()
+    });
+    if (!res.ok) throw new Error('Delete failed');
+    closeDetailModal();
+    await loadUsers();
+  } catch (err) {
+    alert('Error: ' + err.message);
+  }
 }
 
 // ============================================================
-//  Role change modal
+//  Role change
 // ============================================================
 function openRoleModal(id) {
   const user = users.find(u => u.id === id);
   if (!user) return;
 
   roleTargetId = id;
-  roleIntro.innerHTML = `Changing role for <strong>${escapeHtml(user.firstName)} ${escapeHtml(user.lastName)}</strong> (currently: ${escapeHtml(user.role)})`;
-  newRole.value = user.role === 'SUPER_ADMIN' || user.role === 'FACULTY_ADMIN' ? 'ADMIN' : user.role;
+  roleIntro.innerHTML = `Changing role for <strong>${escapeHtml(user.firstName)} ${escapeHtml(user.lastName)}</strong> (currently: ${user.role})`;
+  newRole.value = user.role;
 
   closeDetailModal();
   roleModal.classList.remove('hidden');
@@ -438,57 +392,58 @@ function closeRoleModal() {
   roleTargetId = null;
 }
 
-closeRole.addEventListener('click', closeRoleModal);
-cancelRole.addEventListener('click', closeRoleModal);
-roleModal.addEventListener('click', (e) => {
+if (closeRole) closeRole.addEventListener('click', closeRoleModal);
+if (cancelRole) cancelRole.addEventListener('click', closeRoleModal);
+if (roleModal) roleModal.addEventListener('click', (e) => {
   if (e.target === roleModal) closeRoleModal();
 });
 
-confirmRoleBtn.addEventListener('click', () => {
-  if (!roleTargetId) return;
+if (confirmRoleBtn) {
+  confirmRoleBtn.addEventListener('click', async () => {
+    if (!roleTargetId) return;
 
-  const user = users.find(u => u.id === roleTargetId);
-  if (!user) return;
-
-  const oldRole = user.role;
-  user.role = newRole.value;
-
-  saveUsers();
-  logActivity('edit', `changed the role for ${user.firstName} ${user.lastName} from ${oldRole} to ${user.role}`);
-  closeRoleModal();
-  render();
-});
+    try {
+      const res = await fetch(`${API}/admin/change-role/${roleTargetId}`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ role: newRole.value }),
+      });
+      if (!res.ok) throw new Error('Change role failed');
+      closeRoleModal();
+      await loadUsers();
+    } catch (err) {
+      alert('Error: ' + err.message);
+    }
+  });
+}
 
 // ============================================================
-//  Search + filters
+//  Filters + search
 // ============================================================
-let searchTimeout;
-searchInput.addEventListener('input', () => {
-  clearTimeout(searchTimeout);
-  searchTimeout = setTimeout(() => {
-    searchTerm = searchInput.value.trim();
+if (statusFilter) {
+  statusFilter.addEventListener('change', () => {
+    statusValue = statusFilter.value;
     render();
-  }, 200);
-});
+  });
+}
 
-statusFilter.addEventListener('change', () => {
-  statusValue = statusFilter.value;
-  render();
-});
+if (roleFilter) {
+  roleFilter.addEventListener('change', () => {
+    roleValue = roleFilter.value;
+    render();
+  });
+}
 
-roleFilter.addEventListener('change', () => {
-  roleValue = roleFilter.value;
-  render();
-});
-
-// ============================================================
-//  Escape key
-// ============================================================
-document.addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape') return;
-  if (!detailModal.classList.contains('hidden')) closeDetailModal();
-  if (!roleModal.classList.contains('hidden')) closeRoleModal();
-});
+if (searchInput) {
+  let timeout;
+  searchInput.addEventListener('input', () => {
+    clearTimeout(timeout);
+    timeout = setTimeout(() => {
+      searchTerm = searchInput.value.trim();
+      render();
+    }, 200);
+  });
+}
 
 // ============================================================
 //  Helpers
@@ -505,20 +460,16 @@ function escapeHtml(str) {
 
 function getInitials(name) {
   if (!name) return '?';
-  return name
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map(w => w[0])
-    .join('')
-    .toUpperCase();
+  return name.split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
 }
 
 function formatDate(iso) {
+  if (!iso) return '—';
   return new Date(iso).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 function formatDateLong(iso) {
+  if (!iso) return '—';
   return new Date(iso).toLocaleDateString('en-ZA', {
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
   });
@@ -527,4 +478,4 @@ function formatDateLong(iso) {
 // ============================================================
 //  Init
 // ============================================================
-render();
+loadUsers();

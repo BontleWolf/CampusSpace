@@ -4,6 +4,14 @@
 
 const API = 'http://localhost:8080/api';
 
+function authHeaders() {
+  const token = localStorage.getItem('token');
+  return {
+    'Content-Type': 'application/json',
+    ...(token && { 'Authorization': `Bearer ${token}` })
+  };
+}
+
 // ---------- Element refs ----------
 const sidebar = document.getElementById('sidebar');
 const main = document.getElementById('main');
@@ -68,7 +76,7 @@ if (logoutBtn) {
 // ============================================================
 async function loadUsers() {
   try {
-    const res = await fetch(`${API}/admin/users`);
+    const res = await fetch(`${API}/admin/users`, { headers: authHeaders() });
     if (!res.ok) throw new Error('Failed to load users');
     allUsers = await res.json();
     render();
@@ -94,7 +102,10 @@ async function approveUser(id) {
   if (!confirmed) return;
 
   try {
-    const res = await fetch(`${API}/admin/approve/${id}`, { method: 'POST' });
+    const res = await fetch(`${API}/admin/approve/${id}`, {
+    method: 'POST',
+    headers: authHeaders()
+    });
     if (!res.ok) throw new Error('Approve failed');
     await loadUsers();
   } catch (err) {
@@ -122,9 +133,9 @@ async function rejectUser(id) {
 
   try {
     const res = await fetch(`${API}/admin/reject/${id}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reason }),
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({ reason }),
     });
     if (!res.ok) throw new Error('Reject failed');
     await loadUsers();
@@ -306,7 +317,10 @@ if (bulkApproveBtn) {
     const ids = Array.from(selectedIds);
     for (const id of ids) {
       try {
-        await fetch(`${API}/admin/approve/${id}`, { method: 'POST' });
+        await fetch(`${API}/admin/approve/${id}`, {
+        method: 'POST',
+        headers: authHeaders()
+        });
       } catch (e) {}
     }
     selectedIds.clear();

@@ -202,12 +202,16 @@
 
       <form id="addSlotForm" class="modal-body">
 
-        <div class="field">
-          <label for="slotModule">Module</label>
-          <select id="slotModule" required>
-            <option value="">Select a module</option>
-          </select>
-        </div>
+       <div class="row-2">
+      <div class="field">
+      <label for="slotModuleCode">Module Code</label>
+      <input type="text" id="slotModuleCode" placeholder="e.g. CSC301" required maxlength="20" />
+      </div>
+      <div class="field">
+      <label for="slotModuleName">Module Name</label>
+      <input type="text" id="slotModuleName" placeholder="e.g. Programming III" required maxlength="100" />
+      </div>
+    </div>
 
         <div class="row-2">
           <div class="field">

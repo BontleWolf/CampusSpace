@@ -139,7 +139,7 @@
           <h1>My Timetable</h1>
           <p class="welcome-sub">Semester 2 · 2026</p>
         </div>
-        <button id="addModuleBtn" class="btn-primary-red">
+        <button id="addSlotBtn" class="btn-primary-red">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <line x1="12" y1="5" x2="12" y2="19"/>
             <line x1="5" y1="12" x2="19" y2="12"/>
@@ -213,22 +213,23 @@
         <button class="modal-close" id="closeModal" aria-label="Close">✕</button>
       </div>
 
-      <form id="addModuleForm" class="modal-body">
+            <form id="addModuleForm" class="modal-body">
 
-        <div class="field">
-          <label for="moduleCode">Module Code</label>
-          <input type="text" id="moduleCode" placeholder="e.g. CSC301" required />
-        </div>
-
-        <div class="field">
-          <label for="moduleName">Module Name</label>
-          <input type="text" id="moduleName" placeholder="e.g. Programming III" required />
+        <div class="row-2">
+          <div class="field">
+            <label for="slotModuleCode">Module Code</label>
+            <input type="text" id="slotModuleCode" placeholder="e.g. CSC301" required maxlength="20" />
+          </div>
+          <div class="field">
+            <label for="slotModuleName">Module Name</label>
+            <input type="text" id="slotModuleName" placeholder="e.g. Programming III" required maxlength="100" />
+          </div>
         </div>
 
         <div class="row-2">
           <div class="field">
-            <label for="moduleDay">Day</label>
-            <select id="moduleDay" required>
+            <label for="slotDay">Day</label>
+            <select id="slotDay" required>
               <option value="">Select</option>
               <option value="1">Monday</option>
               <option value="2">Tuesday</option>
@@ -238,37 +239,25 @@
             </select>
           </div>
           <div class="field">
-            <label for="moduleColor">Color</label>
-            <select id="moduleColor" required>
-              <option value="red">Red</option>
-              <option value="blue">Blue</option>
-              <option value="green">Green</option>
-              <option value="purple">Purple</option>
-              <option value="orange">Orange</option>
-              <option value="teal">Teal</option>
-            </select>
+            <label for="slotStart">Start Time</label>
+            <input type="time" id="slotStart" required />
           </div>
         </div>
 
         <div class="row-2">
           <div class="field">
-            <label for="moduleStart">Start Time</label>
-            <input type="time" id="moduleStart" required />
+            <label for="slotEnd">End Time</label>
+            <input type="time" id="slotEnd" required />
           </div>
           <div class="field">
-            <label for="moduleEnd">End Time</label>
-            <input type="time" id="moduleEnd" required />
+            <label for="slotVenue">Venue</label>
+            <input type="text" id="slotVenue" placeholder="e.g. Building 5, Room 203" required />
           </div>
         </div>
 
         <div class="field">
-          <label for="moduleVenue">Venue</label>
-          <input type="text" id="moduleVenue" placeholder="e.g. Building 5, Room 203" />
-        </div>
-
-        <div class="field">
-          <label for="moduleLecturer">Lecturer</label>
-          <input type="text" id="moduleLecturer" placeholder="e.g. Dr. Nkosi" />
+          <label for="slotGroup">Group / Session</label>
+          <input type="text" id="slotGroup" placeholder="e.g. Group A (optional)" />
         </div>
 
         <div id="modalError" class="error-box hidden"></div>

@@ -1,37 +1,30 @@
 // ============================================================
-//  Timetable — calendar grid + week navigation + add/remove
+//  Staff Timetable student timetable js. exact copy of Staff timetsble.js — calendar + real backend integration
 // ============================================================
 
+const API = 'http://localhost:8080/api';
+
 // ---------- Constants ----------
-const DAY_START = 6;   // grid starts at 06:00
-const DAY_END   = 22;  // grid ends at 22:00
+const DAY_START = 6;
+const DAY_END = 22;
 const PX_PER_HOUR = 70;
 const MIN_BLOCK_HEIGHT = 34;
 
 // ---------- State ----------
-// ---------- DUMMY DATA (delete when backend is ready) ----------
-const DUMMY_MODULES = [
-  { id: '1', code: 'CSC301', name: 'Programming III',       day: 1, start: '08:00', end: '09:30', venue: 'Building 5, Room 203', lecturer: 'Dr. Nkosi',    color: 'red'    },
-  { id: '2', code: 'MAT201', name: 'Linear Algebra',        day: 1, start: '10:00', end: '11:30', venue: 'Building 3, Room 112', lecturer: 'Prof. Dlamini', color: 'blue'   },
-  { id: '3', code: 'INF202', name: 'Database Systems',      day: 1, start: '14:00', end: '16:00', venue: 'Building 5, Lab 4',    lecturer: 'Ms. Mokoena',  color: 'green'  },
-  { id: '4', code: 'CSC301', name: 'Programming III — Prac',day: 2, start: '09:00', end: '11:00', venue: 'Building 5, Lab 2',    lecturer: 'Dr. Nkosi',    color: 'red'    },
-  { id: '5', code: 'MAT201', name: 'Linear Algebra',        day: 2, start: '13:00', end: '14:30', venue: 'Building 3, Room 112', lecturer: 'Prof. Dlamini', color: 'blue'   },
-  { id: '6', code: 'INF202', name: 'Database Systems',      day: 3, start: '08:00', end: '10:00', venue: 'Building 5, Lab 4',    lecturer: 'Ms. Mokoena',  color: 'green'  },
-  { id: '7', code: 'CSC301', name: 'Programming III',       day: 3, start: '11:00', end: '12:30', venue: 'Building 5, Room 203', lecturer: 'Dr. Nkosi',    color: 'red'    },
-  { id: '8', code: 'STA101', name: 'Statistics I',          day: 3, start: '14:00', end: '15:30', venue: 'Building 2, Room 305', lecturer: 'Mr. Sithole',  color: 'purple' },
-  { id: '9', code: 'CSC301', name: 'Programming III — Tut', day: 4, start: '09:00', end: '10:00', venue: 'Building 5, Room 210', lecturer: 'Dr. Nkosi',    color: 'red'    },
-  { id: '10',code: 'INF202', name: 'Database Systems',      day: 4, start: '13:00', end: '15:00', venue: 'Building 5, Lab 4',    lecturer: 'Ms. Mokoena',  color: 'green'  },
-  { id: '11',code: 'STA101', name: 'Statistics I',          day: 5, start: '08:00', end: '10:00', venue: 'Building 2, Room 305', lecturer: 'Mr. Sithole',  color: 'purple' },
-  { id: '12',code: 'MAT201', name: 'Linear Algebra',        day: 5, start: '11:00', end: '12:00', venue: 'Building 3, Room 112', lecturer: 'Prof. Dlamini', color: 'blue'   },
-];
+let slots = [];
+let modules = [];
+let venues = [];
+let weekOffset = 0;
+let selectedSlotId = null;
 
-// If localStorage is empty, seed it with the dummy data once
-if (!localStorage.getItem('timetableModules')) {
-  localStorage.setItem('timetableModules', JSON.stringify(DUMMY_MODULES));
+// ---------- Auth ----------
+function authHeaders() {
+  const token = localStorage.getItem('token');
+  return {
+    'Content-Type': 'application/json',
+    ...(token && { 'Authorization': `Bearer ${token}` })
+  };
 }
-// -----------------------------------------------------------
-let modules = loadModules();       // { id, code, name, day(1-5), start, end, venue, lecturer, color }
-let weekOffset = 0;                // 0 = current week, -1 = last, +1 = next
 
 // ---------- Element refs ----------
 const sidebar = document.getElementById('sidebar');
@@ -44,24 +37,24 @@ const weekRange = document.getElementById('weekRange');
 const prevWeek = document.getElementById('prevWeek');
 const nextWeek = document.getElementById('nextWeek');
 const todayBtn = document.getElementById('todayBtn');
-const legend = document.getElementById('modulesLegend');
-const modulesCount = document.getElementById('modulesCount');
+const sessionsLegend = document.getElementById('sessionsLegend');
+const sessionsCount = document.getElementById('sessionsCount');
 
+const addBtn = document.getElementById('addSlotBtn');
 const addModal = document.getElementById('addModal');
-const addModuleBtn = document.getElementById('addModuleBtn');
 const closeModal = document.getElementById('closeModal');
 const cancelModal = document.getElementById('cancelModal');
 const addForm = document.getElementById('addModuleForm');
 const modalError = document.getElementById('modalError');
+const slotModuleCode = document.getElementById('slotModuleCode');
+const slotModuleName = document.getElementById('slotModuleName');
 
 const actionModal = document.getElementById('actionModal');
-const actionTitle = document.getElementById('actionTitle');
-const actionInfo = document.getElementById('actionInfo');
 const closeAction = document.getElementById('closeAction');
 const cancelAction = document.getElementById('cancelAction');
-const removeModuleBtn = document.getElementById('removeModuleBtn');
-
-let selectedModuleId = null;
+const actionTitle = document.getElementById('actionTitle');
+const actionInfo = document.getElementById('actionInfo');
+const deleteSlotBtn = document.getElementById('removeModuleBtn');
 
 // ---------- Sidebar ----------
 const savedState = localStorage.getItem('sidebarCollapsed');
@@ -82,22 +75,55 @@ if (window.innerWidth < 900) {
 }
 
 logoutBtn.addEventListener('click', () => {
-  if (!confirm('Are you sure you want to log out?')) return;
+  if (!confirm('Log out?')) return;
   localStorage.removeItem('token');
   localStorage.removeItem('user');
   window.location.href = 'login.html';
 });
 
-// ---------- Week navigation ----------
+// ============================================================
+//  Load data from backend
+// ============================================================
+async function loadData() {
+  try {
+    const slotsRes = await fetch(`${API}/timetable/my`, { headers: authHeaders() });
+
+    if (slotsRes.status === 401 || slotsRes.status === 403) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      window.location.href = 'login.html';
+      return;
+    }
+
+    slots = await slotsRes.json();
+
+    const modulesRes = await fetch(`${API}/modules`, { headers: authHeaders() });
+    if (modulesRes.ok) modules = await modulesRes.json();
+
+    const venuesRes = await fetch(`${API}/venues`, { headers: authHeaders() });
+    if (venuesRes.ok) venues = await venuesRes.json();
+
+    renderCalendar();
+  } catch (err) {
+    console.error('Load error:', err);
+    alert('Cannot reach server: ' + err.message);
+  }
+}
+
+// ============================================================
+//  Week navigation
+// ============================================================
 prevWeek.addEventListener('click', () => { weekOffset--; renderCalendar(); });
 nextWeek.addEventListener('click', () => { weekOffset++; renderCalendar(); });
 todayBtn.addEventListener('click', () => { weekOffset = 0; renderCalendar(); });
 
-// ---------- Date helpers ----------
+// ============================================================
+//  Date helpers
+// ============================================================
 function getMondayOfCurrentWeek() {
   const d = new Date();
-  const day = d.getDay(); // 0 = Sun, 1 = Mon ... 6 = Sat
-  const diff = day === 0 ? -6 : 1 - day; // move back to Monday
+  const day = d.getDay();
+  const diff = day === 0 ? -6 : 1 - day;
   const monday = new Date(d);
   monday.setDate(d.getDate() + diff);
   monday.setHours(0, 0, 0, 0);
@@ -108,7 +134,7 @@ function getWeekDays() {
   const monday = getMondayOfCurrentWeek();
   monday.setDate(monday.getDate() + weekOffset * 7);
   const days = [];
-  for (let i = 0; i < 5; i++) { // Mon-Fri
+  for (let i = 0; i < 5; i++) {
     const day = new Date(monday);
     day.setDate(monday.getDate() + i);
     days.push(day);
@@ -119,7 +145,6 @@ function getWeekDays() {
 function formatRange(days) {
   const first = days[0];
   const last = days[4];
-  const monthFmt = { month: 'short' };
   const fmt = (d) => d.toLocaleDateString('en-ZA', { weekday: 'short', day: 'numeric', month: 'short' });
   return `${fmt(first)} – ${fmt(last)} ${last.getFullYear()}`;
 }
@@ -130,15 +155,16 @@ function isSameDay(a, b) {
          a.getDate() === b.getDate();
 }
 
-// ---------- Render header (day names + dates) ----------
+// ============================================================
+//  Render header
+// ============================================================
 function renderHeader() {
-  // Remove old day headers (keep the gutter head)
   calHeader.querySelectorAll('.cal-day-head').forEach(el => el.remove());
 
   const days = getWeekDays();
   const today = new Date();
 
-  days.forEach((d, i) => {
+  days.forEach((d) => {
     const head = document.createElement('div');
     head.className = 'cal-day-head';
     if (isSameDay(d, today)) head.classList.add('today');
@@ -156,14 +182,15 @@ function renderHeader() {
   weekRange.textContent = formatRange(days);
 }
 
-// ---------- Render grid (gutter + 5 day columns + now line) ----------
+// ============================================================
+//  Render grid
+// ============================================================
 function renderGrid() {
   calGrid.innerHTML = '';
 
   const gridHeight = (DAY_END - DAY_START) * PX_PER_HOUR;
   calGrid.style.height = `${gridHeight}px`;
 
-  // Time gutter
   const gutter = document.createElement('div');
   gutter.className = 'cal-gutter';
   for (let h = DAY_START; h < DAY_END; h++) {
@@ -175,7 +202,6 @@ function renderGrid() {
   }
   calGrid.appendChild(gutter);
 
-  // Day columns
   const days = getWeekDays();
   const today = new Date();
 
@@ -188,50 +214,51 @@ function renderGrid() {
   });
 }
 
-// ---------- Render module blocks ----------
+// ============================================================
+//  Render blocks
+// ============================================================
 function renderBlocks() {
-  // Clear existing blocks
   document.querySelectorAll('.cal-col .cal-block').forEach(b => b.remove());
 
   const days = getWeekDays();
   const today = new Date();
 
-  modules.forEach(mod => {
-    const col = calGrid.querySelector(`.cal-col[data-day="${mod.day}"]`);
+  slots.forEach(slot => {
+    const col = calGrid.querySelector(`.cal-col[data-day="${slot.dayOfWeek}"]`);
     if (!col) return;
 
-    const startMin = timeToMinutes(mod.start);
-    const endMin   = timeToMinutes(mod.end);
+    const startMin = timeToMinutes(slot.startTime);
+    const endMin = timeToMinutes(slot.endTime);
     const gridStartMin = DAY_START * 60;
 
-    // Skip if outside the visible grid hours
     if (endMin <= gridStartMin || startMin >= DAY_END * 60) return;
 
-    const top    = ((startMin - gridStartMin) / 60) * PX_PER_HOUR;
+    const top = ((startMin - gridStartMin) / 60) * PX_PER_HOUR;
     const height = ((endMin - startMin) / 60) * PX_PER_HOUR;
 
     const block = document.createElement('div');
-    block.className = `cal-block cal-${mod.color}`;
+    block.className = `cal-block cal-${getColorForModule(slot.moduleId)}`;
     block.style.top = `${top}px`;
     block.style.height = `${Math.max(height - 2, MIN_BLOCK_HEIGHT)}px`;
-    block.dataset.id = mod.id;
+    block.dataset.id = slot.id;
+
+    const mod = modules.find(m => m.id === slot.moduleId);
+    const venue = venues.find(v => v.id === slot.venueId);
 
     block.innerHTML = `
-      <span class="cb-code">${mod.code}</span>
-      <span class="cb-time">${mod.start} – ${mod.end}</span>
-      ${mod.name ? `<span class="cb-name">${mod.name}</span>` : ''}
-      ${mod.venue ? `<span class="cb-meta">${mod.venue}</span>` : ''}
+      <span class="cb-code">${escapeHtml(mod ? mod.code : '???')}</span>
+      <span class="cb-time">${slot.startTime.substring(0,5)} – ${slot.endTime.substring(0,5)}</span>
+      ${slot.groupName ? `<span class="cb-name">${escapeHtml(slot.groupName)}</span>` : ''}
+      ${venue ? `<span class="cb-meta">${escapeHtml(venue.name)}</span>` : ''}
     `;
 
-    block.addEventListener('click', () => openActionModal(mod.id));
+    block.addEventListener('click', () => openActionModal(slot.id));
     col.appendChild(block);
   });
 
-  // Current time line (only if today is in the visible week)
   renderNowLine(days, today);
 }
 
-// ---------- Now indicator ----------
 function renderNowLine(days, today) {
   const todayInWeek = days.some(d => isSameDay(d, today));
   document.querySelectorAll('.cal-now-line').forEach(el => el.remove());
@@ -248,53 +275,20 @@ function renderNowLine(days, today) {
   calGrid.appendChild(line);
 }
 
-// ---------- Full render ----------
-function renderCalendar() {
-  renderHeader();
-  renderGrid();
-  renderBlocks();
+function getColorForModule(moduleId) {
+  const colors = ['red', 'blue', 'green', 'purple', 'orange', 'teal'];
+  return colors[moduleId % colors.length];
 }
 
-// ---------- Storage ----------
-function loadModules() {
-  try {
-    const raw = localStorage.getItem('timetableModules');
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveModules() {
-  localStorage.setItem('timetableModules', JSON.stringify(modules));
-}
-
-// ---------- Helpers ----------
-function timeToMinutes(t) {
-  const [h, m] = t.split(':').map(Number);
-  return h * 60 + m;
-}
-
-function overlaps(aStart, aEnd, bStart, bEnd) {
-  return aStart < bEnd && aEnd > bStart;
-}
-
-function findConflicts(newModule) {
-  const ns = timeToMinutes(newModule.start);
-  const ne = timeToMinutes(newModule.end);
-  return modules.filter(m =>
-    m.day === newModule.day &&
-    overlaps(ns, ne, timeToMinutes(m.start), timeToMinutes(m.end))
-  );
-}
-
-// ---------- Legend ----------
+// ============================================================
+//  Render legend
+// ============================================================
 function renderLegend() {
-  legend.innerHTML = '';
-  modulesCount.textContent = `${modules.length} module${modules.length === 1 ? '' : 's'}`;
+  sessionsLegend.innerHTML = '';
+  sessionsCount.textContent = `${slots.length} slot${slots.length === 1 ? '' : 's'}`;
 
-  if (modules.length === 0) {
-    legend.innerHTML = '<p class="empty-hint">No modules yet. Click <strong>Add Module</strong> to get started.</p>';
+  if (slots.length === 0) {
+    sessionsLegend.innerHTML = '<p class="empty-hint">No class slots yet. Click <strong>Add Class Slot</strong> to schedule one.</p>';
     return;
   }
 
@@ -303,72 +297,168 @@ function renderLegend() {
     purple: '#7C3AED', orange: '#EA580C', teal: '#0D9488',
   };
 
-  modules.forEach(mod => {
+  const seen = new Set();
+  slots.forEach(slot => {
+    if (seen.has(slot.moduleId)) return;
+    seen.add(slot.moduleId);
+
+    const mod = modules.find(m => m.id === slot.moduleId);
     const chip = document.createElement('div');
     chip.className = 'module-chip';
     chip.innerHTML = `
-      <span class="module-chip-dot" style="background:${colorMap[mod.color] || '#999'}"></span>
-      <span>${mod.code} — ${mod.name}</span>
+      <span class="module-chip-dot" style="background:${colorMap[getColorForModule(slot.moduleId)]}"></span>
+      <span>${escapeHtml(mod ? mod.code : '?')} — ${escapeHtml(mod ? mod.name : '')}</span>
     `;
-    legend.appendChild(chip);
+    sessionsLegend.appendChild(chip);
   });
 }
 
-// ---------- Add modal ----------
-function openAddModal() {
+// ============================================================
+//  Full render
+// ============================================================
+function renderCalendar() {
+  renderHeader();
+  renderGrid();
+  renderBlocks();
+  renderLegend();
+}
+
+// ============================================================
+//  Add slot modal
+// ============================================================
+
+
+addBtn.addEventListener('click', () => {
   addForm.reset();
   modalError.classList.add('hidden');
   addModal.classList.remove('hidden');
-}
+});
 
 function closeAddModal() {
   addModal.classList.add('hidden');
 }
 
-addModuleBtn.addEventListener('click', openAddModal);
 closeModal.addEventListener('click', closeAddModal);
 cancelModal.addEventListener('click', closeAddModal);
 addModal.addEventListener('click', (e) => {
   if (e.target === addModal) closeAddModal();
 });
 
-// ---------- Add submit ----------
-addForm.addEventListener('submit', (e) => {
+addForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   modalError.classList.add('hidden');
 
-  const newModule = {
-    id: Date.now().toString(),
-    code: document.getElementById('moduleCode').value.trim().toUpperCase(),
-    name: document.getElementById('moduleName').value.trim(),
-    day: parseInt(document.getElementById('moduleDay').value, 10),
-    start: document.getElementById('moduleStart').value,
-    end: document.getElementById('moduleEnd').value,
-    venue: document.getElementById('moduleVenue').value.trim(),
-    lecturer: document.getElementById('moduleLecturer').value.trim(),
-    color: document.getElementById('moduleColor').value,
-  };
+  const moduleCode = slotModuleCode.value.trim().toUpperCase();
+  const moduleName = slotModuleName.value.trim();
+  const day = parseInt(document.getElementById('slotDay').value, 10);
+  const start = document.getElementById('slotStart').value;
+  const end = document.getElementById('slotEnd').value;
+  const venueName = document.getElementById('slotVenue').value.trim();
+  const group = document.getElementById('slotGroup').value.trim();
 
-  if (timeToMinutes(newModule.start) >= timeToMinutes(newModule.end)) {
+  if (!moduleCode || !moduleName || !day || !start || !end || !venueName) {
+    return showModalError('Please fill in all required fields.');
+  }
+
+  if (timeToMinutes(start) >= timeToMinutes(end)) {
     return showModalError('End time must be after start time.');
   }
 
-  if (timeToMinutes(newModule.start) < DAY_START * 60 ||
-      timeToMinutes(newModule.end)   > DAY_END   * 60) {
+  if (timeToMinutes(start) < DAY_START * 60 || timeToMinutes(end) > DAY_END * 60) {
     return showModalError(`Classes must be between ${DAY_START}:00 and ${DAY_END}:00.`);
   }
 
-  const conflicts = findConflicts(newModule);
-  if (conflicts.length > 0) {
-    const list = conflicts.map(c => `${c.code} (${c.start}–${c.end})`).join(', ');
-    return showModalError(`Clashes with: ${list}`);
+  // === Resolve or create the module ===
+  let moduleId = null;
+  const existingModule = modules.find(m => m.code.toUpperCase() === moduleCode);
+
+  if (existingModule) {
+    moduleId = existingModule.id;
+  } else {
+    try {
+      const mRes = await fetch(`${API}/modules`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          code: moduleCode,
+          name: moduleName,
+          credits: 12,
+          semester: '2026-S2'
+        }),
+      });
+      if (mRes.ok) {
+        const newModule = await mRes.json();
+        moduleId = newModule.id;
+        modules.push(newModule);
+      } else {
+        const err = await mRes.json().catch(() => ({}));
+        return showModalError(err.message || 'Could not create module');
+      }
+    } catch (err) {
+      return showModalError('Could not create module: ' + err.message);
+    }
   }
 
-  modules.push(newModule);
-  saveModules();
-  renderBlocks();
-  renderLegend();
-  closeAddModal();
+  if (!moduleId) {
+    return showModalError('Could not resolve module.');
+  }
+
+  // === Resolve or create the venue ===
+  let venueId = null;
+  const existingVenue = venues.find(v => v.name.toLowerCase() === venueName.toLowerCase());
+
+  if (existingVenue) {
+    venueId = existingVenue.id;
+  } else {
+    try {
+      const vRes = await fetch(`${API}/venues`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ name: venueName, type: 'LECTURE', campus: 'Pretoria' }),
+      });
+      if (vRes.ok) {
+        const newVenue = await vRes.json();
+        venueId = newVenue.id;
+        venues.push(newVenue);
+      }
+    } catch (err) {
+      return showModalError('Could not create venue: ' + err.message);
+    }
+  }
+
+  if (!venueId) {
+    return showModalError('Could not resolve venue.');
+  }
+
+  // === Create the timetable slot ===
+  const payload = {
+    moduleId,
+    venueId,
+    dayOfWeek: day,
+    startTime: start + ':00',
+    endTime: end + ':00',
+    groupName: group || null,
+    semester: '2026-S2'
+  };
+
+  try {
+    const res = await fetch(`${API}/timetable`, {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify(payload),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      return showModalError(data.message || 'Failed to create slot');
+    }
+
+    await loadData();
+    closeAddModal();
+  } catch (err) {
+    showModalError(err.message || 'Cannot reach server');
+  }
 });
 
 function showModalError(msg) {
@@ -376,25 +466,33 @@ function showModalError(msg) {
   modalError.classList.remove('hidden');
 }
 
-// ---------- Action modal ----------
+// ============================================================
+//  Action modal
+// ============================================================
 function openActionModal(id) {
-  const mod = modules.find(m => m.id === id);
-  if (!mod) return;
+  const slot = slots.find(s => s.id === id);
+  if (!slot) return;
 
-  selectedModuleId = id;
-  actionTitle.textContent = `${mod.code} — ${mod.name}`;
+  selectedSlotId = id;
+  const mod = modules.find(m => m.id === slot.moduleId);
+  actionTitle.textContent = mod ? `${mod.code} — ${mod.name}` : 'Slot';
+
+  const dayName = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'][slot.dayOfWeek];
+  const venue = venues.find(v => v.id === slot.venueId);
+
   actionInfo.innerHTML = `
-    <div><strong>Day:</strong> ${['', 'Monday','Tuesday','Wednesday','Thursday','Friday'][mod.day]}</div>
-    <div><strong>Time:</strong> ${mod.start} – ${mod.end}</div>
-    ${mod.venue ? `<div><strong>Venue:</strong> ${mod.venue}</div>` : ''}
-    ${mod.lecturer ? `<div><strong>Lecturer:</strong> ${mod.lecturer}</div>` : ''}
+    <div><strong>Day:</strong> ${dayName}</div>
+    <div><strong>Time:</strong> ${slot.startTime.substring(0,5)} – ${slot.endTime.substring(0,5)}</div>
+    ${venue ? `<div><strong>Venue:</strong> ${escapeHtml(venue.name)}</div>` : ''}
+    ${slot.groupName ? `<div><strong>Group:</strong> ${escapeHtml(slot.groupName)}</div>` : ''}
   `;
+
   actionModal.classList.remove('hidden');
 }
 
 function closeActionModal() {
   actionModal.classList.add('hidden');
-  selectedModuleId = null;
+  selectedSlotId = null;
 }
 
 closeAction.addEventListener('click', closeActionModal);
@@ -403,33 +501,57 @@ actionModal.addEventListener('click', (e) => {
   if (e.target === actionModal) closeActionModal();
 });
 
-// ---------- Remove ----------
-removeModuleBtn.addEventListener('click', () => {
-  if (!selectedModuleId) return;
-  const mod = modules.find(m => m.id === selectedModuleId);
-  if (!mod) return;
+deleteSlotBtn.addEventListener('click', async () => {
+  if (!selectedSlotId) return;
 
-  if (!confirm(`Remove ${mod.code} — ${mod.name} from your timetable?`)) return;
+  if (!confirm('Delete this class slot?')) return;
 
-  modules = modules.filter(m => m.id !== selectedModuleId);
-  saveModules();
-  renderBlocks();
-  renderLegend();
-  closeActionModal();
+  try {
+    const res = await fetch(`${API}/timetable/${selectedSlotId}`, {
+      method: 'DELETE',
+      headers: authHeaders()
+    });
+    if (!res.ok) throw new Error('Delete failed');
+    await loadData();
+    closeActionModal();
+  } catch (err) {
+    alert('Error: ' + err.message);
+  }
 });
 
-// ---------- Escape key ----------
+// ============================================================
+//  Escape key
+// ============================================================
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if (!addModal.classList.contains('hidden')) closeAddModal();
   if (!actionModal.classList.contains('hidden')) closeActionModal();
 });
 
-// ---------- Init ----------
-renderCalendar();
-renderLegend();
+// ============================================================
+//  Helpers
+// ============================================================
+function timeToMinutes(t) {
+  if (!t) return 0;
+  const [h, m] = t.split(':').map(Number);
+  return h * 60 + m;
+}
 
-// Re-check now-line every minute
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+// ============================================================
+//  Init
+// ============================================================
+loadData();
+
 setInterval(() => {
   const days = getWeekDays();
   renderNowLine(days, new Date());
