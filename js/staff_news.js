@@ -1,39 +1,52 @@
 // ============================================================
-//  Staff News — create, edit, pin, delete announcements
+//  Staff News — real backend
 // ============================================================
 
+const API = 'http://localhost:8080/api';
+
+function authHeaders() {
+  const token = localStorage.getItem('token');
+  return {
+    'Content-Type': 'application/json',
+    ...(token && { 'Authorization': `Bearer ${token}` })
+  };
+}
+
+function $(id) { return document.getElementById(id); }
+
 // ---------- Element refs ----------
-const sidebar = document.getElementById('sidebar');
-const main = document.getElementById('main');
-const toggleBtn = document.getElementById('sidebarToggle');
-const logoutBtn = document.getElementById('logoutBtn');
-const newsGrid = document.getElementById('newsGrid');
-const emptyState = document.getElementById('emptyState');
-const newsCount = document.getElementById('newsCount');
+const sidebar = $('sidebar');
+const main = $('main');
+const toggleBtn = $('sidebarToggle');
+const logoutBtn = $('logoutBtn');
+const newsGrid = $('newsGrid') || $('newsList');
+const emptyState = $('emptyState');
+const newsCount = $('newsCount');
 const filterTabs = document.querySelectorAll('.filter-tab');
+const searchInput = $('searchInput');
 
-const createBtn = document.getElementById('createNewsBtn');
-const createModal = document.getElementById('createModal');
-const modalTitle = document.getElementById('modalTitle');
-const closeModal = document.getElementById('closeModal');
-const cancelModal = document.getElementById('cancelModal');
-const createForm = document.getElementById('createForm');
-const submitBtn = document.getElementById('submitBtn');
-const modalError = document.getElementById('modalError');
-const charCount = document.getElementById('charCount');
-const newsContent = document.getElementById('newsContent');
+const createBtn = $('createNewsBtn');
+const createModal = $('createModal');
+const modalTitle = $('modalTitle');
+const closeModal = $('closeModal');
+const cancelModal = $('cancelModal');
+const createForm = $('createForm');
+const submitBtn = $('submitBtn');
+const modalError = $('modalError');
+const charCount = $('charCount');
+const newsContent = $('newsContent');
 
-const detailModal = document.getElementById('detailModal');
-const closeDetail = document.getElementById('closeDetail');
-const detailTitle = document.getElementById('detailTitle');
-const detailBody = document.getElementById('detailBody');
-const detailActions = document.getElementById('detailActions');
+const detailModal = $('detailModal');
+const closeDetail = $('closeDetail');
+const detailTitle = $('detailTitle');
+const detailBody = $('detailBody');
+const detailActions = $('detailActions');
 
 // ---------- State ----------
-let news = loadNews();
+let news = [];
 let currentFilter = 'all';
+let searchTerm = '';
 let editingId = null;
-const currentUser = getCurrentUser();
 
 // ---------- Sidebar ----------
 const savedState = localStorage.getItem('sidebarCollapsed');
@@ -54,137 +67,83 @@ if (window.innerWidth < 900) {
 }
 
 logoutBtn.addEventListener('click', () => {
-  if (!confirm('Are you sure you want to log out?')) return;
+  if (!confirm('Log out?')) return;
   localStorage.removeItem('token');
   localStorage.removeItem('user');
   window.location.href = 'login.html';
 });
 
 // ============================================================
-//  Current user
+//  Load news
 // ============================================================
-function getCurrentUser() {
+async function loadNews() {
   try {
-    const raw = localStorage.getItem('user');
-    if (raw) return JSON.parse(raw);
-  } catch {}
-  return { firstName: 'Dr.', lastName: 'Nkosi', role: 'STAFF', faculty: 'ict' };
-}
-
-function userName() {
-  return `${currentUser.firstName || 'You'} ${currentUser.lastName || ''}`.trim();
-}
-
-// ============================================================
-//  Storage + mock data
-// ============================================================
-function loadNews() {
-  try {
-    const raw = localStorage.getItem('campusNews');
-    if (raw) return JSON.parse(raw);
-    const mock = getMockNews();
-    localStorage.setItem('campusNews', JSON.stringify(mock));
-    return mock;
-  } catch {
-    return [];
+    const res = await fetch(`${API}/news`, { headers: authHeaders() });
+    if (res.status === 401 || res.status === 403) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      window.location.href = 'login.html';
+      return;
+    }
+    if (!res.ok) throw new Error('Failed to load news');
+    news = await res.json();
+    render();
+  } catch (err) {
+    console.error(err);
+    if (newsGrid) newsGrid.innerHTML = `<p style="color:#dc2626;padding:20px;">Cannot reach server: ${err.message}</p>`;
   }
 }
 
-function saveNews() {
-  localStorage.setItem('campusNews', JSON.stringify(news));
-}
-
-function getMockNews() {
-  const now = Date.now();
-  const hoursAgo = (h) => new Date(now - h * 60 * 60 * 1000).toISOString();
-  const daysAgo = (d) => new Date(now - d * 24 * 60 * 60 * 1000).toISOString();
-
-  return [
-    {
-      id: 'n1',
-      title: 'Exam Timetable for Semester 2 Now Available',
-      content: 'The final examination timetable for Semester 2 has been published. Please check your student portal for your personalized exam schedule.\n\nKey dates:\n• Exams begin: 15 November 2026\n• Exams end: 3 December 2026\n\nIf you have any clashes, contact your faculty admin office immediately.\n\nGood luck with your preparations!',
-      category: 'ict',
-      categoryLabel: 'Faculty of ICT',
-      author: 'Prof. Nkosi',
-      authorRole: 'Lecturer',
-      pinned: true,
-      createdAt: daysAgo(0),
-    },
-    {
-      id: 'n2',
-      title: 'Lab 4 Closed for Maintenance (Mon–Wed)',
-      content: 'Please be advised that ICT Building Lab 4 will be closed for maintenance from Monday to Wednesday next week.\n\nAll practical sessions scheduled in Lab 4 during this period have been moved to Lab 2. Check your timetable for the updated venue.',
-      category: 'ict',
-      categoryLabel: 'Faculty of ICT',
-      author: 'Dr. Nkosi',
-      authorRole: 'Lecturer',
-      pinned: false,
-      createdAt: hoursAgo(4),
-    },
-    {
-      id: 'n3',
-      title: 'Guest Lecture: AI in South African Healthcare',
-      content: 'The Faculty of Science invites all students to a guest lecture by Dr. Sipho Mokoena from the CSIR.\n\nTopic: "AI in South African Healthcare: Challenges and Opportunities"\n\nDate: 24 October 2026\nTime: 14:00–16:00\nVenue: Auditorium, Building 7\n\nOpen to all students. Refreshments provided.',
-      category: 'science',
-      categoryLabel: 'Faculty of Science',
-      author: 'Dr. Mokoena',
-      authorRole: 'Guest Lecturer',
-      pinned: false,
-      createdAt: hoursAgo(20),
-    },
-  ];
-}
-
 // ============================================================
-//  Render news
+//  Render
 // ============================================================
-function renderNews() {
+function render() {
+  if (!newsGrid) return;
   newsGrid.innerHTML = '';
 
   let filtered = news;
 
-  if (currentFilter === 'mine') {
-    filtered = news.filter(n => n.author === userName());
-  } else if (currentFilter === 'pinned') {
+  if (currentFilter === 'pinned') {
     filtered = news.filter(n => n.pinned);
+  } else if (currentFilter === 'mine') {
+    const uid = JSON.parse(localStorage.getItem('user') || '{}').userId;
+    filtered = news.filter(n => n.authorId === uid);
   } else if (currentFilter !== 'all') {
-    filtered = news.filter(n => n.category === currentFilter);
+    filtered = news.filter(n => (n.category || '').toLowerCase() === currentFilter);
   }
 
-  // Sort: pinned first, then newest
-  filtered.sort((a, b) => {
-    if (a.pinned && !b.pinned) return -1;
-    if (!a.pinned && b.pinned) return 1;
-    return new Date(b.createdAt) - new Date(a.createdAt);
-  });
+  if (searchTerm) {
+    const q = searchTerm.toLowerCase();
+    filtered = filtered.filter(n =>
+      (n.title || '').toLowerCase().includes(q) ||
+      (n.content || '').toLowerCase().includes(q)
+    );
+  }
 
-  newsCount.textContent = `${filtered.length} post${filtered.length === 1 ? '' : 's'}`;
+  if (newsCount) newsCount.textContent = `${filtered.length} post${filtered.length === 1 ? '' : 's'}`;
 
   if (filtered.length === 0) {
-    newsGrid.classList.add('hidden');
-    emptyState.classList.remove('hidden');
+    if (emptyState) emptyState.classList.remove('hidden');
     return;
   }
 
-  newsGrid.classList.remove('hidden');
-  emptyState.classList.add('hidden');
+  if (emptyState) emptyState.classList.add('hidden');
 
   filtered.forEach(item => {
-    newsGrid.appendChild(createNewsCard(item));
+    newsGrid.appendChild(createCard(item));
   });
 }
 
-function createNewsCard(item) {
+function createCard(item) {
   const card = document.createElement('div');
-  const isOwn = item.author === userName();
-  card.className = 'news-card' +
-    (item.pinned ? ' pinned' : '') +
-    (isOwn ? ' own-post' : '');
+  const uid = JSON.parse(localStorage.getItem('user') || '{}').userId;
+  const isOwn = item.authorId === uid;
+  card.className = 'news-card' + (item.pinned ? ' pinned' : '') + (isOwn ? ' own-post' : '');
 
-  const initials = getInitials(item.author);
+  const initials = getInitials(item.authorName || 'Staff');
   const timeAgo = formatRelativeTime(item.createdAt);
   const preview = truncate(item.content, 160);
+  const cat = (item.category || 'general').toLowerCase();
 
   card.innerHTML = `
     ${item.pinned ? `
@@ -193,281 +152,247 @@ function createNewsCard(item) {
         Pinned
       </span>
     ` : ''}
-
     <div class="news-meta-top">
       <div class="news-avatar">${initials}</div>
       <div class="news-author">
-        <span class="news-author-name">${escapeHtml(item.author)}</span>
-        <span class="news-author-sub">${escapeHtml(item.authorRole)} · ${timeAgo}</span>
+        <span class="news-author-name">${escapeHtml(item.authorName || 'Staff')}</span>
+        <span class="news-author-sub">Staff · ${timeAgo}</span>
       </div>
     </div>
-
-    <span class="news-category cat-${item.category}">${escapeHtml(item.categoryLabel)}</span>
-
+    <span class="news-category cat-${cat}">${item.category || 'General'}</span>
     <h3 class="news-title">${escapeHtml(item.title)}</h3>
     <p class="news-preview">${escapeHtml(preview)}</p>
-
     <div class="news-footer">
       <span>${formatDate(item.createdAt)}</span>
-      <span class="read-more">
-        Read more
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="9 18 15 12 9 6"/>
-        </svg>
-      </span>
+      <span class="read-more">Read more →</span>
     </div>
   `;
 
-  card.addEventListener('click', () => openDetail(item.id));
+  card.addEventListener('click', () => openDetail(item));
   return card;
 }
 
 // ============================================================
 //  Detail modal
 // ============================================================
-function openDetail(id) {
-  const item = news.find(n => n.id === id);
-  if (!item) return;
+function openDetail(item) {
+  if (!detailModal) return;
 
-  detailTitle.textContent = item.categoryLabel;
-
-  const initials = getInitials(item.author);
-  const isOwn = item.author === userName();
+  detailTitle.textContent = item.category || 'Announcement';
   const fullDate = new Date(item.createdAt).toLocaleDateString('en-ZA', {
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
   });
 
   detailBody.innerHTML = `
-    ${item.pinned ? `
-      <span class="detail-pinned">
-        <svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
-        Pinned
-      </span>
-    ` : ''}
-
-    <h3 style="font-size: 22px; font-weight: 800; color: var(--ink); line-height: 1.35; margin-bottom: 16px;">
-      ${escapeHtml(item.title)}
-    </h3>
-
-    <div class="detail-hero">
-      <div class="detail-avatar">${initials}</div>
+    ${item.pinned ? `<span class="detail-pinned">📌 Pinned</span>` : ''}
+    <div class="detail-header">
+      <div class="detail-avatar">${getInitials(item.authorName || 'Staff')}</div>
       <div>
-        <div class="detail-author">${escapeHtml(item.author)}</div>
-        <div class="detail-time">${escapeHtml(item.authorRole)} · ${fullDate}</div>
+        <div class="detail-author">${escapeHtml(item.authorName || 'Staff')}</div>
+        <div class="detail-subtitle">Staff · ${fullDate}</div>
       </div>
     </div>
-
-    <span class="detail-category news-category cat-${item.category}">${escapeHtml(item.categoryLabel)}</span>
-
+    <div class="detail-title-large">${escapeHtml(item.title)}</div>
     <div class="detail-content">${escapeHtml(item.content)}</div>
   `;
 
-  // Owner actions
+  const uid = JSON.parse(localStorage.getItem('user') || '{}').userId;
+  const isOwn = item.authorId === uid;
+
+  detailActions.innerHTML = `
+    <button class="btn-ghost-dark" id="dClose">Close</button>
+    ${isOwn ? `
+      <button class="btn-pin" id="dPin">${item.pinned ? 'Unpin' : 'Pin'}</button>
+      <button class="btn-edit" id="dEdit">Edit</button>
+      <button class="btn-danger" id="dDel">Delete</button>
+    ` : ''}
+  `;
+
+  document.getElementById('dClose').addEventListener('click', () => detailModal.classList.add('hidden'));
   if (isOwn) {
-    detailActions.innerHTML = `
-      <button class="btn-pin" id="pinBtn">${item.pinned ? 'Unpin' : 'Pin'}</button>
-      <button class="btn-edit" id="editBtn">Edit</button>
-      <button class="btn-danger" id="deleteBtn">Delete</button>
-    `;
-    document.getElementById('pinBtn').addEventListener('click', () => togglePin(item.id));
-    document.getElementById('editBtn').addEventListener('click', () => openEdit(item.id));
-    document.getElementById('deleteBtn').addEventListener('click', () => deleteNews(item.id));
-  } else {
-    detailActions.innerHTML = '';
+    document.getElementById('dPin').addEventListener('click', () => togglePin(item.id));
+    document.getElementById('dEdit').addEventListener('click', () => openEdit(item.id));
+    document.getElementById('dDel').addEventListener('click', () => deleteNews(item.id));
   }
 
   detailModal.classList.remove('hidden');
 }
 
-function closeDetailModal() {
-  detailModal.classList.add('hidden');
-}
-
-closeDetail.addEventListener('click', closeDetailModal);
-detailModal.addEventListener('click', (e) => {
-  if (e.target === detailModal) closeDetailModal();
+if (closeDetail) closeDetail.addEventListener('click', () => detailModal.classList.add('hidden'));
+if (detailModal) detailModal.addEventListener('click', (e) => {
+  if (e.target === detailModal) detailModal.classList.add('hidden');
 });
 
 // ============================================================
-//  Pin / Delete
+//  Create / Edit
 // ============================================================
-function togglePin(id) {
-  const item = news.find(n => n.id === id);
-  if (!item) return;
-
-  item.pinned = !item.pinned;
-  saveNews();
-  renderNews();
-  closeDetailModal();
+if (createBtn) {
+  createBtn.addEventListener('click', () => {
+    editingId = null;
+    if (modalTitle) modalTitle.textContent = 'Post News';
+    if (submitBtn) submitBtn.textContent = 'Post News';
+    createForm.reset();
+    if (modalError) modalError.classList.add('hidden');
+    if (charCount) charCount.textContent = '0';
+    createModal.classList.remove('hidden');
+  });
 }
-
-function deleteNews(id) {
-  const item = news.find(n => n.id === id);
-  if (!item) return;
-
-  if (!confirm(`Delete "${item.title}"? This cannot be undone.`)) return;
-
-  news = news.filter(n => n.id !== id);
-  saveNews();
-  renderNews();
-  closeDetailModal();
-}
-
-// ============================================================
-//  Create / Edit modal
-// ============================================================
-createBtn.addEventListener('click', () => {
-  editingId = null;
-  modalTitle.textContent = 'Post News';
-  submitBtn.textContent = 'Post News';
-  createForm.reset();
-  modalError.classList.add('hidden');
-  charCount.textContent = '0';
-  createModal.classList.remove('hidden');
-});
 
 function openEdit(id) {
   const item = news.find(n => n.id === id);
   if (!item) return;
 
   editingId = id;
-  modalTitle.textContent = 'Edit News';
-  submitBtn.textContent = 'Save Changes';
+  if (modalTitle) modalTitle.textContent = 'Edit News';
+  if (submitBtn) submitBtn.textContent = 'Save Changes';
 
-  document.getElementById('newsTitle').value = item.title;
-  document.getElementById('newsContent').value = item.content;
-  document.getElementById('newsFaculty').value = item.category;
-  document.getElementById('newsPinned').checked = item.pinned;
-  charCount.textContent = item.content.length;
+  $('newsTitle').value = item.title;
+  $('newsContent').value = item.content;
+  $('newsFaculty').value = (item.category || '').toLowerCase();
+  $('newsPinned').checked = item.pinned;
+  if (charCount) charCount.textContent = item.content.length;
 
-  modalError.classList.add('hidden');
-  closeDetailModal();
+  if (modalError) modalError.classList.add('hidden');
+  if (detailModal) detailModal.classList.add('hidden');
   createModal.classList.remove('hidden');
 }
 
 function closeCreateModal() {
-  createModal.classList.add('hidden');
+  if (createModal) createModal.classList.add('hidden');
   editingId = null;
 }
 
-closeModal.addEventListener('click', closeCreateModal);
-cancelModal.addEventListener('click', closeCreateModal);
-createModal.addEventListener('click', (e) => {
+if (closeModal) closeModal.addEventListener('click', closeCreateModal);
+if (cancelModal) cancelModal.addEventListener('click', closeCreateModal);
+if (createModal) createModal.addEventListener('click', (e) => {
   if (e.target === createModal) closeCreateModal();
 });
 
-// Character counter
-newsContent.addEventListener('input', () => {
-  charCount.textContent = newsContent.value.length;
-});
+if (newsContent) {
+  newsContent.addEventListener('input', () => {
+    if (charCount) charCount.textContent = newsContent.value.length;
+  });
+}
 
-// Submit
-createForm.addEventListener('submit', (e) => {
-  e.preventDefault();
-  modalError.classList.add('hidden');
+if (createForm) {
+  createForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (modalError) modalError.classList.add('hidden');
 
-  const title = document.getElementById('newsTitle').value.trim();
-  const content = document.getElementById('newsContent').value.trim();
-  const faculty = document.getElementById('newsFaculty').value;
-  const pinned = document.getElementById('newsPinned').checked;
+    const title = $('newsTitle').value.trim();
+    const content = $('newsContent').value.trim();
+    const category = $('newsFaculty').value;
+    const pinned = $('newsPinned').checked;
 
-  if (!title || !content || !faculty) {
-    return showModalError('Please fill in all required fields.');
-  }
-
-  const facultyLabels = {
-    ict: 'Faculty of ICT',
-    science: 'Faculty of Science',
-    engineering: 'Faculty of Engineering',
-    humanities: 'Faculty of Humanities',
-    management: 'Faculty of Management Sciences',
-  };
-
-  if (editingId) {
-    // Update existing
-    const item = news.find(n => n.id === editingId);
-    if (item) {
-      item.title = title;
-      item.content = content;
-      item.category = faculty;
-      item.categoryLabel = facultyLabels[faculty];
-      item.pinned = pinned;
+    if (!title || !content || !category) {
+      return showModalError('Please fill in all required fields.');
     }
-  } else {
-    // Create new
-    const newItem = {
-      id: 'n' + Date.now(),
+
+    const payload = {
       title,
       content,
-      category: faculty,
-      categoryLabel: facultyLabels[faculty],
-      author: userName(),
-      authorRole: currentUser.role === 'LECTURER' ? 'Lecturer' : 'Staff',
-      pinned,
-      createdAt: new Date().toISOString(),
+      category: category.toUpperCase(),
+      pinned
     };
-    news.unshift(newItem);
-  }
 
-  saveNews();
-  renderNews();
-  closeCreateModal();
+    try {
+      const url = editingId ? `${API}/news/${editingId}` : `${API}/news`;
+      const method = editingId ? 'PUT' : 'POST';
+      const res = await fetch(url, {
+        method,
+        headers: authHeaders(),
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return showModalError(data.message || 'Save failed');
+      }
+      await loadNews();
+      closeCreateModal();
 
-  // Switch to "My Posts"
-  filterTabs.forEach(t => t.classList.remove('active'));
-  document.querySelector('.filter-tab[data-filter="mine"]').classList.add('active');
-  currentFilter = 'mine';
-  renderNews();
-});
+      filterTabs.forEach(t => t.classList.remove('active'));
+      document.querySelector('.filter-tab[data-filter="mine"]')?.classList.add('active');
+      currentFilter = 'mine';
+      render();
+    } catch (err) {
+      showModalError(err.message || 'Cannot reach server');
+    }
+  });
+}
 
 function showModalError(msg) {
+  if (!modalError) return;
   modalError.textContent = msg;
   modalError.classList.remove('hidden');
 }
 
 // ============================================================
-//  Filter tabs
+//  Pin / Delete
+// ============================================================
+async function togglePin(id) {
+  try {
+    const res = await fetch(`${API}/news/${id}/pin`, {
+      method: 'POST',
+      headers: authHeaders()
+    });
+    if (!res.ok) throw new Error('Pin failed');
+    await loadNews();
+    if (detailModal) detailModal.classList.add('hidden');
+  } catch (err) {
+    alert('Error: ' + err.message);
+  }
+}
+
+async function deleteNews(id) {
+  if (!confirm('Delete this post?')) return;
+  try {
+    const res = await fetch(`${API}/news/${id}`, {
+      method: 'DELETE',
+      headers: authHeaders()
+    });
+    if (!res.ok) throw new Error('Delete failed');
+    await loadNews();
+    if (detailModal) detailModal.classList.add('hidden');
+  } catch (err) {
+    alert('Error: ' + err.message);
+  }
+}
+
+// ============================================================
+//  Filters + search
 // ============================================================
 filterTabs.forEach(tab => {
   tab.addEventListener('click', () => {
     filterTabs.forEach(t => t.classList.remove('active'));
     tab.classList.add('active');
     currentFilter = tab.dataset.filter;
-    renderNews();
+    render();
   });
 });
 
-// ============================================================
-//  Escape key
-// ============================================================
-document.addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape') return;
-  if (!createModal.classList.contains('hidden')) closeCreateModal();
-  if (!detailModal.classList.contains('hidden')) closeDetailModal();
-});
+if (searchInput) {
+  let t;
+  searchInput.addEventListener('input', () => {
+    clearTimeout(t);
+    t = setTimeout(() => {
+      searchTerm = searchInput.value.trim();
+      render();
+    }, 200);
+  });
+}
 
 // ============================================================
 //  Helpers
 // ============================================================
 function escapeHtml(str) {
   if (!str) return '';
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
+  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
 }
 
 function getInitials(name) {
   if (!name) return '?';
-  return name
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map(w => w[0])
-    .join('')
-    .toUpperCase();
+  return name.split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
 }
 
 function truncate(text, len) {
@@ -477,30 +402,25 @@ function truncate(text, len) {
 }
 
 function formatDate(iso) {
-  return new Date(iso).toLocaleDateString('en-ZA', {
-    day: 'numeric',
-    month: 'short',
-  });
+  if (!iso) return '';
+  return new Date(iso).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' });
 }
 
 function formatRelativeTime(iso) {
-  const now = Date.now();
-  const then = new Date(iso).getTime();
-  const diffMs = now - then;
-  const diffMin = Math.floor(diffMs / (1000 * 60));
-  const diffHr = Math.floor(diffMs / (1000 * 60 * 60));
-  const diffDay = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-
-  if (diffMin < 1) return 'just now';
-  if (diffMin < 60) return `${diffMin}m ago`;
-  if (diffHr < 24) return `${diffHr}h ago`;
-  if (diffDay === 1) return 'yesterday';
-  if (diffDay < 7) return `${diffDay}d ago`;
-  if (diffDay < 30) return `${Math.floor(diffDay / 7)}w ago`;
+  if (!iso) return '';
+  const diffMs = Date.now() - new Date(iso).getTime();
+  const m = Math.floor(diffMs / 60000);
+  const h = Math.floor(diffMs / 3600000);
+  const d = Math.floor(diffMs / 86400000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m}m ago`;
+  if (h < 24) return `${h}h ago`;
+  if (d === 1) return 'yesterday';
+  if (d < 7) return `${d}d ago`;
   return formatDate(iso);
 }
 
 // ============================================================
-//  Initial render
+//  Init
 // ============================================================
-renderNews();
+loadNews();

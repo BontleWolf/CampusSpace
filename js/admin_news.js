@@ -1,6 +1,16 @@
 // ============================================================
-//  Admin News — create, edit, pin, delete announcements
+//  Admin News — real backend and admin since they have the same permissions
 // ============================================================
+
+const API = 'http://localhost:8080/api';
+
+function authHeaders() {
+  const token = localStorage.getItem('token');
+  return {
+    'Content-Type': 'application/json',
+    ...(token && { 'Authorization': `Bearer ${token}` })
+  };
+}
 
 function $(id) { return document.getElementById(id); }
 
@@ -8,8 +18,8 @@ function $(id) { return document.getElementById(id); }
 const sidebar = $('sidebar');
 const main = $('main');
 const toggleBtn = $('sidebarToggle');
-const pendingBadge = $('pendingBadge');
-const newsList = $('newsList');
+const logoutBtn = $('logoutBtn');
+const newsGrid = $('newsGrid') || $('newsList');
 const emptyState = $('emptyState');
 const newsCount = $('newsCount');
 const filterTabs = document.querySelectorAll('.filter-tab');
@@ -33,6 +43,7 @@ const detailBody = $('detailBody');
 const detailActions = $('detailActions');
 
 // ---------- State ----------
+let news = [];
 let currentFilter = 'all';
 let searchTerm = '';
 let editingId = null;
@@ -55,145 +66,86 @@ if (window.innerWidth < 900) {
   main.classList.add('expanded');
 }
 
-// ---------- Current admin ----------
-function getCurrentAdmin() {
-  try {
-    const raw = localStorage.getItem('adminUser');
-    if (raw) return JSON.parse(raw);
-  } catch {}
-  return { firstName: 'Super', lastName: 'Admin', email: 'admin@campusspace.local', role: 'SUPER_ADMIN' };
-}
-
-function adminName() {
-  const a = getCurrentAdmin();
-  return `${a.firstName || 'Admin'} ${a.lastName || ''}`.trim();
-}
-
-// ============================================================
-//  Data
-// ============================================================
-function loadNews() {
-  try {
-    return JSON.parse(localStorage.getItem('campusNews') || '[]');
-  } catch { return []; }
-}
-
-function saveNews(news) {
-  localStorage.setItem('campusNews', JSON.stringify(news));
-}
-
-function logActivity(actionType, description) {
-  try {
-    const log = JSON.parse(localStorage.getItem('campusAuditLog') || '[]');
-    log.push({
-      id: 'a' + Date.now(),
-      adminName: 'Super Admin',
-      actionType,
-      description,
-      timestamp: new Date().toISOString(),
-    });
-    localStorage.setItem('campusAuditLog', JSON.stringify(log));
-  } catch {}
-}
-
-function updatePendingBadge() {
-  try {
-    const users = JSON.parse(localStorage.getItem('campusUsers') || '[]');
-    const pending = users.filter(u => u.status === 'PENDING').length;
-    pendingBadge.textContent = pending;
-    pendingBadge.setAttribute('data-count', pending);
-  } catch {}
-}
-
-// ============================================================
-//  Custom confirm
-// ============================================================
-function showConfirm({ title, message, confirmText = 'Delete' }) {
-  return new Promise((resolve) => {
-    const modal = $('confirmModal');
-    $('confirmTitle').textContent = title;
-    $('confirmMessage').innerHTML = message;
-    $('confirmBtn').textContent = confirmText;
-
-    modal.classList.remove('hidden');
-
-    function cleanup() {
-      modal.classList.add('hidden');
-      $('confirmBtn').removeEventListener('click', onConfirm);
-      $('cancelConfirm').removeEventListener('click', onCancel);
-      $('closeConfirm').removeEventListener('click', onCancel);
-      modal.removeEventListener('click', onBackdrop);
-      document.removeEventListener('keydown', onKey);
-    }
-
-    function onConfirm() { cleanup(); resolve(true); }
-    function onCancel() { cleanup(); resolve(false); }
-    function onBackdrop(e) { if (e.target === modal) { cleanup(); resolve(false); } }
-    function onKey(e) { if (e.key === 'Escape') { cleanup(); resolve(false); } }
-
-    $('confirmBtn').addEventListener('click', onConfirm);
-    $('cancelConfirm').addEventListener('click', onCancel);
-    $('closeConfirm').addEventListener('click', onCancel);
-    modal.addEventListener('click', onBackdrop);
-    document.addEventListener('keydown', onKey);
+if (logoutBtn) {
+  logoutBtn.addEventListener('click', () => {
+    if (!confirm('Log out?')) return;
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    window.location.href = 'login.html';
   });
+}
+
+// ============================================================
+//  Load news
+// ============================================================
+async function loadNews() {
+  try {
+    const res = await fetch(`${API}/news`, { headers: authHeaders() });
+    if (res.status === 401 || res.status === 403) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      window.location.href = 'login.html';
+      return;
+    }
+    if (!res.ok) throw new Error('Failed to load news');
+    news = await res.json();
+    render();
+  } catch (err) {
+    console.error(err);
+    if (newsGrid) newsGrid.innerHTML = `<p style="color:#dc2626;padding:20px;">Cannot reach server: ${err.message}</p>`;
+  }
 }
 
 // ============================================================
 //  Render
 // ============================================================
 function render() {
-  newsList.innerHTML = '';
-  updatePendingBadge();
+  if (!newsGrid) return;
+  newsGrid.innerHTML = '';
 
-  let news = loadNews();
+  let filtered = news;
 
   if (currentFilter === 'pinned') {
-    news = news.filter(n => n.pinned);
+    filtered = news.filter(n => n.pinned);
   } else if (currentFilter === 'mine') {
-    news = news.filter(n => n.author === adminName());
+    const uid = JSON.parse(localStorage.getItem('user') || '{}').userId;
+    filtered = news.filter(n => n.authorId === uid);
   } else if (currentFilter !== 'all') {
-    news = news.filter(n => n.category === currentFilter);
+    filtered = news.filter(n => (n.category || '').toLowerCase() === currentFilter);
   }
 
   if (searchTerm) {
     const q = searchTerm.toLowerCase();
-    news = news.filter(n =>
+    filtered = filtered.filter(n =>
       (n.title || '').toLowerCase().includes(q) ||
-      (n.content || '').toLowerCase().includes(q) ||
-      (n.author || '').toLowerCase().includes(q)
+      (n.content || '').toLowerCase().includes(q)
     );
   }
 
-  news.sort((a, b) => {
-    if (a.pinned && !b.pinned) return -1;
-    if (!a.pinned && b.pinned) return 1;
-    return new Date(b.createdAt) - new Date(a.createdAt);
-  });
+  if (newsCount) newsCount.textContent = `${filtered.length} post${filtered.length === 1 ? '' : 's'}`;
 
-  newsCount.textContent = `${news.length} post${news.length === 1 ? '' : 's'}`;
-
-  if (news.length === 0) {
-    newsList.classList.add('hidden');
-    emptyState.classList.remove('hidden');
+  if (filtered.length === 0) {
+    if (emptyState) emptyState.classList.remove('hidden');
     return;
   }
 
-  newsList.classList.remove('hidden');
-  emptyState.classList.add('hidden');
+  if (emptyState) emptyState.classList.add('hidden');
 
-  news.forEach(item => {
-    newsList.appendChild(createNewsCard(item));
+  filtered.forEach(item => {
+    newsGrid.appendChild(createCard(item));
   });
 }
 
-function createNewsCard(item) {
+function createCard(item) {
   const card = document.createElement('div');
-  card.className = 'news-card' + (item.pinned ? ' pinned' : '');
+  const uid = JSON.parse(localStorage.getItem('user') || '{}').userId;
+  const isOwn = item.authorId === uid;
+  card.className = 'news-card' + (item.pinned ? ' pinned' : '') + (isOwn ? ' own-post' : '');
 
-  const initials = getInitials(item.author);
+  const initials = getInitials(item.authorName || 'Staff');
   const timeAgo = formatRelativeTime(item.createdAt);
   const preview = truncate(item.content, 160);
+  const cat = (item.category || 'general').toLowerCase();
 
   card.innerHTML = `
     ${item.pinned ? `
@@ -202,246 +154,214 @@ function createNewsCard(item) {
         Pinned
       </span>
     ` : ''}
-
-    <div class="news-avatar">${initials}</div>
-    <div class="news-body" data-action="view">
-      <div class="news-header">
-        <span class="news-author">${escapeHtml(item.author)}</span>
-        <span class="news-category-pill cat-${item.category}">${escapeHtml(item.categoryLabel || item.category)}</span>
-        <span class="news-time-label">· ${timeAgo}</span>
-      </div>
-      <div class="news-title">${escapeHtml(item.title)}</div>
-      <div class="news-preview">${escapeHtml(preview)}</div>
-      <div class="news-footer">
-        <span>${formatDate(item.createdAt)}</span>
-        <span>Read more →</span>
+    <div class="news-meta-top">
+      <div class="news-avatar">${initials}</div>
+      <div class="news-author">
+        <span class="news-author-name">${escapeHtml(item.authorName || 'Staff')}</span>
+        <span class="news-author-sub">Staff · ${timeAgo}</span>
       </div>
     </div>
-    <div class="news-actions">
-      <button class="btn-pin-sm" data-action="pin">
-        ${item.pinned ? 'Unpin' : 'Pin'}
-      </button>
-      <button class="btn-edit-sm" data-action="edit">Edit</button>
-      <button class="btn-delete-sm" data-action="delete">Delete</button>
+    <span class="news-category cat-${cat}">${item.category || 'General'}</span>
+    <h3 class="news-title">${escapeHtml(item.title)}</h3>
+    <p class="news-preview">${escapeHtml(preview)}</p>
+    <div class="news-footer">
+      <span>${formatDate(item.createdAt)}</span>
+      <span class="read-more">Read more →</span>
     </div>
   `;
 
-  card.querySelector('[data-action="view"]').addEventListener('click', () => openDetail(item.id));
-  card.querySelector('[data-action="pin"]').addEventListener('click', () => togglePin(item.id));
-  card.querySelector('[data-action="edit"]').addEventListener('click', () => openEdit(item.id));
-  card.querySelector('[data-action="delete"]').addEventListener('click', () => deleteNews(item.id));
-
+  card.addEventListener('click', () => openDetail(item));
   return card;
 }
 
 // ============================================================
 //  Detail modal
 // ============================================================
-function openDetail(id) {
-  const news = loadNews();
-  const item = news.find(n => n.id === id);
-  if (!item) return;
+function openDetail(item) {
+  if (!detailModal) return;
 
-  detailTitle.textContent = item.categoryLabel || 'Announcement';
-
-  const initials = getInitials(item.author);
+  detailTitle.textContent = item.category || 'Announcement';
   const fullDate = new Date(item.createdAt).toLocaleDateString('en-ZA', {
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
   });
 
   detailBody.innerHTML = `
-    ${item.pinned ? `
-      <span class="detail-pinned">
-        <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
-        Pinned
-      </span>
-    ` : ''}
-
+    ${item.pinned ? `<span class="detail-pinned">📌 Pinned</span>` : ''}
     <div class="detail-header">
-      <div class="detail-avatar">${initials}</div>
+      <div class="detail-avatar">${getInitials(item.authorName || 'Staff')}</div>
       <div>
-        <div class="detail-author">${escapeHtml(item.author)}</div>
-        <div class="detail-subtitle">${escapeHtml(item.authorRole || 'Staff')} · ${fullDate}</div>
+        <div class="detail-author">${escapeHtml(item.authorName || 'Staff')}</div>
+        <div class="detail-subtitle">Staff · ${fullDate}</div>
       </div>
     </div>
-
     <div class="detail-title-large">${escapeHtml(item.title)}</div>
     <div class="detail-content">${escapeHtml(item.content)}</div>
   `;
 
+  const uid = JSON.parse(localStorage.getItem('user') || '{}').userId;
+  const isOwn = item.authorId === uid;
+
   detailActions.innerHTML = `
-    <button class="btn-ghost-dark" id="closeDetailBtn">Close</button>
-    <button class="btn-pin" id="pinFromDetailBtn">${item.pinned ? 'Unpin' : 'Pin'}</button>
-    <button class="btn-edit" id="editFromDetailBtn">Edit</button>
-    <button class="btn-danger" id="deleteFromDetailBtn">Delete</button>
+    <button class="btn-ghost-dark" id="dClose">Close</button>
+    ${isOwn ? `
+      <button class="btn-pin" id="dPin">${item.pinned ? 'Unpin' : 'Pin'}</button>
+      <button class="btn-edit" id="dEdit">Edit</button>
+      <button class="btn-danger" id="dDel">Delete</button>
+    ` : ''}
   `;
 
-  $('closeDetailBtn').addEventListener('click', closeDetailModal);
-  $('pinFromDetailBtn').addEventListener('click', () => {
-    closeDetailModal();
-    togglePin(id);
-  });
-  $('editFromDetailBtn').addEventListener('click', () => {
-    closeDetailModal();
-    openEdit(id);
-  });
-  $('deleteFromDetailBtn').addEventListener('click', () => {
-    closeDetailModal();
-    deleteNews(id);
-  });
+  document.getElementById('dClose').addEventListener('click', () => detailModal.classList.add('hidden'));
+  if (isOwn) {
+    document.getElementById('dPin').addEventListener('click', () => togglePin(item.id));
+    document.getElementById('dEdit').addEventListener('click', () => openEdit(item.id));
+    document.getElementById('dDel').addEventListener('click', () => deleteNews(item.id));
+  }
 
   detailModal.classList.remove('hidden');
 }
 
-function closeDetailModal() {
-  detailModal.classList.add('hidden');
-}
-
-closeDetail.addEventListener('click', closeDetailModal);
-detailModal.addEventListener('click', (e) => {
-  if (e.target === detailModal) closeDetailModal();
+if (closeDetail) closeDetail.addEventListener('click', () => detailModal.classList.add('hidden'));
+if (detailModal) detailModal.addEventListener('click', (e) => {
+  if (e.target === detailModal) detailModal.classList.add('hidden');
 });
 
 // ============================================================
-//  Pin toggle
+//  Create / Edit
 // ============================================================
-function togglePin(id) {
-  const news = loadNews();
-  const item = news.find(n => n.id === id);
-  if (!item) return;
-
-  item.pinned = !item.pinned;
-  saveNews(news);
-  logActivity('edit', `${item.pinned ? 'pinned' : 'unpinned'} the news post "${item.title}"`);
-  render();
-}
-
-// ============================================================
-//  Delete
-// ============================================================
-async function deleteNews(id) {
-  const news = loadNews();
-  const item = news.find(n => n.id === id);
-  if (!item) return;
-
-  const confirmed = await showConfirm({
-    title: 'Delete News Post?',
-    message: `<strong>"${escapeHtml(item.title)}"</strong> will be permanently removed from all student feeds. This cannot be undone.`,
-    confirmText: 'Delete Post',
+if (createBtn) {
+  createBtn.addEventListener('click', () => {
+    editingId = null;
+    if (modalTitle) modalTitle.textContent = 'Post News';
+    if (submitBtn) submitBtn.textContent = 'Post News';
+    createForm.reset();
+    if (modalError) modalError.classList.add('hidden');
+    if (charCount) charCount.textContent = '0';
+    createModal.classList.remove('hidden');
   });
-
-  if (!confirmed) return;
-
-  saveNews(news.filter(n => n.id !== id));
-  logActivity('delete', `deleted the news post "${item.title}"`);
-  render();
 }
-
-// ============================================================
-//  Create / Edit modal
-// ============================================================
-createBtn.addEventListener('click', () => {
-  editingId = null;
-  modalTitle.textContent = 'Post News';
-  submitBtn.textContent = 'Post News';
-  createForm.reset();
-  modalError.classList.add('hidden');
-  charCount.textContent = '0';
-  createModal.classList.remove('hidden');
-});
 
 function openEdit(id) {
-  const news = loadNews();
   const item = news.find(n => n.id === id);
   if (!item) return;
 
   editingId = id;
-  modalTitle.textContent = 'Edit News';
-  submitBtn.textContent = 'Save Changes';
+  if (modalTitle) modalTitle.textContent = 'Edit News';
+  if (submitBtn) submitBtn.textContent = 'Save Changes';
 
   $('newsTitle').value = item.title;
   $('newsContent').value = item.content;
-  $('newsFaculty').value = item.category;
+  $('newsFaculty').value = (item.category || '').toLowerCase();
   $('newsPinned').checked = item.pinned;
-  charCount.textContent = item.content.length;
+  if (charCount) charCount.textContent = item.content.length;
 
-  modalError.classList.add('hidden');
+  if (modalError) modalError.classList.add('hidden');
+  if (detailModal) detailModal.classList.add('hidden');
   createModal.classList.remove('hidden');
 }
 
 function closeCreateModal() {
-  createModal.classList.add('hidden');
+  if (createModal) createModal.classList.add('hidden');
   editingId = null;
 }
 
-closeModal.addEventListener('click', closeCreateModal);
-cancelModal.addEventListener('click', closeCreateModal);
-createModal.addEventListener('click', (e) => {
+if (closeModal) closeModal.addEventListener('click', closeCreateModal);
+if (cancelModal) cancelModal.addEventListener('click', closeCreateModal);
+if (createModal) createModal.addEventListener('click', (e) => {
   if (e.target === createModal) closeCreateModal();
 });
 
-newsContent.addEventListener('input', () => {
-  charCount.textContent = newsContent.value.length;
-});
+if (newsContent) {
+  newsContent.addEventListener('input', () => {
+    if (charCount) charCount.textContent = newsContent.value.length;
+  });
+}
 
-createForm.addEventListener('submit', (e) => {
-  e.preventDefault();
-  modalError.classList.add('hidden');
+if (createForm) {
+  createForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (modalError) modalError.classList.add('hidden');
 
-  const title = $('newsTitle').value.trim();
-  const content = $('newsContent').value.trim();
-  const faculty = $('newsFaculty').value;
-  const pinned = $('newsPinned').checked;
+    const title = $('newsTitle').value.trim();
+    const content = $('newsContent').value.trim();
+    const category = $('newsFaculty').value;
+    const pinned = $('newsPinned').checked;
 
-  if (!title || !content || !faculty) {
-    modalError.textContent = 'Please fill in all required fields.';
-    modalError.classList.remove('hidden');
-    return;
-  }
-
-  const facultyLabels = {
-    ict: 'Faculty of ICT',
-    science: 'Faculty of Science',
-    engineering: 'Faculty of Engineering',
-    humanities: 'Faculty of Humanities',
-    management: 'Faculty of Management Sciences',
-  };
-
-  const news = loadNews();
-
-  if (editingId) {
-    const item = news.find(n => n.id === editingId);
-    if (item) {
-      item.title = title;
-      item.content = content;
-      item.category = faculty;
-      item.categoryLabel = facultyLabels[faculty];
-      item.pinned = pinned;
-      logActivity('edit', `edited the news post "${title}"`);
+    if (!title || !content || !category) {
+      return showModalError('Please fill in all required fields.');
     }
-  } else {
-    const newItem = {
-      id: 'n' + Date.now(),
+
+    const payload = {
       title,
       content,
-      category: faculty,
-      categoryLabel: facultyLabels[faculty],
-      author: adminName(),
-      authorRole: 'Super Admin',
-      pinned,
-      createdAt: new Date().toISOString(),
+      category: category.toUpperCase(),
+      pinned
     };
-    news.unshift(newItem);
-    logActivity('create', `published a new announcement "${title}"`);
-  }
 
-  saveNews(news);
-  render();
-  closeCreateModal();
-});
+    try {
+      const url = editingId ? `${API}/news/${editingId}` : `${API}/news`;
+      const method = editingId ? 'PUT' : 'POST';
+      const res = await fetch(url, {
+        method,
+        headers: authHeaders(),
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return showModalError(data.message || 'Save failed');
+      }
+      await loadNews();
+      closeCreateModal();
+
+      filterTabs.forEach(t => t.classList.remove('active'));
+      document.querySelector('.filter-tab[data-filter="mine"]')?.classList.add('active');
+      currentFilter = 'mine';
+      render();
+    } catch (err) {
+      showModalError(err.message || 'Cannot reach server');
+    }
+  });
+}
+
+function showModalError(msg) {
+  if (!modalError) return;
+  modalError.textContent = msg;
+  modalError.classList.remove('hidden');
+}
 
 // ============================================================
-//  Filter tabs
+//  Pin / Delete
+// ============================================================
+async function togglePin(id) {
+  try {
+    const res = await fetch(`${API}/news/${id}/pin`, {
+      method: 'POST',
+      headers: authHeaders()
+    });
+    if (!res.ok) throw new Error('Pin failed');
+    await loadNews();
+    if (detailModal) detailModal.classList.add('hidden');
+  } catch (err) {
+    alert('Error: ' + err.message);
+  }
+}
+
+async function deleteNews(id) {
+  if (!confirm('Delete this post?')) return;
+  try {
+    const res = await fetch(`${API}/news/${id}`, {
+      method: 'DELETE',
+      headers: authHeaders()
+    });
+    if (!res.ok) throw new Error('Delete failed');
+    await loadNews();
+    if (detailModal) detailModal.classList.add('hidden');
+  } catch (err) {
+    alert('Error: ' + err.message);
+  }
+}
+
+// ============================================================
+//  Filters + search
 // ============================================================
 filterTabs.forEach(tab => {
   tab.addEventListener('click', () => {
@@ -452,49 +372,29 @@ filterTabs.forEach(tab => {
   });
 });
 
-// ============================================================
-//  Search
-// ============================================================
-let searchTimeout;
-searchInput.addEventListener('input', () => {
-  clearTimeout(searchTimeout);
-  searchTimeout = setTimeout(() => {
-    searchTerm = searchInput.value.trim();
-    render();
-  }, 200);
-});
-
-// ============================================================
-//  Escape key
-// ============================================================
-document.addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape') return;
-  if (!createModal.classList.contains('hidden')) closeCreateModal();
-  if (!detailModal.classList.contains('hidden')) closeDetailModal();
-});
+if (searchInput) {
+  let t;
+  searchInput.addEventListener('input', () => {
+    clearTimeout(t);
+    t = setTimeout(() => {
+      searchTerm = searchInput.value.trim();
+      render();
+    }, 200);
+  });
+}
 
 // ============================================================
 //  Helpers
 // ============================================================
 function escapeHtml(str) {
   if (!str) return '';
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
+  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
 }
 
 function getInitials(name) {
   if (!name) return '?';
-  return name
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map(w => w[0])
-    .join('')
-    .toUpperCase();
+  return name.split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
 }
 
 function truncate(text, len) {
@@ -511,20 +411,18 @@ function formatDate(iso) {
 function formatRelativeTime(iso) {
   if (!iso) return '';
   const diffMs = Date.now() - new Date(iso).getTime();
-  const diffMin = Math.floor(diffMs / (1000 * 60));
-  const diffHr = Math.floor(diffMs / (1000 * 60 * 60));
-  const diffDay = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-
-  if (diffMin < 1) return 'just now';
-  if (diffMin < 60) return `${diffMin}m ago`;
-  if (diffHr < 24) return `${diffHr}h ago`;
-  if (diffDay === 1) return 'yesterday';
-  if (diffDay < 7) return `${diffDay}d ago`;
-  if (diffDay < 30) return `${Math.floor(diffDay / 7)}w ago`;
+  const m = Math.floor(diffMs / 60000);
+  const h = Math.floor(diffMs / 3600000);
+  const d = Math.floor(diffMs / 86400000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m}m ago`;
+  if (h < 24) return `${h}h ago`;
+  if (d === 1) return 'yesterday';
+  if (d < 7) return `${d}d ago`;
   return formatDate(iso);
 }
 
 // ============================================================
 //  Init
 // ============================================================
-render();
+loadNews();
