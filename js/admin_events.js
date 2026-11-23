@@ -1,196 +1,189 @@
 // ============================================================
-//  Admin Events — moderate all events
+//  Admin Events — matches admin_events.html exactly
 // ============================================================
 
-function $(id) { return document.getElementById(id); }
+const API = 'http://localhost:8080/api';
 
-// ---------- Element refs ----------
-const sidebar = $('sidebar');
-const main = $('main');
-const toggleBtn = $('sidebarToggle');
-const pendingBadge = $('pendingBadge');
-const eventsCount = $('eventsCount');
-const eventsList = $('eventsList');
-const emptyState = $('emptyState');
-const searchInput = $('searchInput');
-const categoryFilter = $('categoryFilter');
+function aeAuth() {
+  const token = localStorage.getItem('token');
+  return {
+    'Content-Type': 'application/json',
+    ...(token && { 'Authorization': `Bearer ${token}` })
+  };
+}
 
-const detailModal = $('detailModal');
-const closeDetail = $('closeDetail');
-const detailTitle = $('detailTitle');
-const detailBody = $('detailBody');
-const detailActions = $('detailActions');
+function aeEl(id) { return document.getElementById(id); }
+
+// ---------- Element refs (unique names, no collision) ----------
+const aeSidebar = aeEl('sidebar');
+const aeMain = aeEl('main');
+const aeToggle = aeEl('sidebarToggle');
+const aeLogout = aeEl('logoutBtn');
+const aeEventsList = aeEl('eventsList');
+const aeEmptyState = aeEl('emptyState');
+const aeEventsCount = aeEl('eventsCount');
+const aeSearchInput = aeEl('searchInput');
+const aeCategoryFilter = aeEl('categoryFilter');
+
+const aeDetailModal = aeEl('detailModal');
+const aeCloseDetail = aeEl('closeDetail');
+const aeDetailTitle = aeEl('detailTitle');
+const aeDetailBody = aeEl('detailBody');
+const aeDetailActions = aeEl('detailActions');
+
+const aeConfirmModal = aeEl('confirmModal');
+const aeConfirmTitle = aeEl('confirmTitle');
+const aeConfirmMessage = aeEl('confirmMessage');
+const aeConfirmBtn = aeEl('confirmBtn');
+const aeCancelConfirm = aeEl('cancelConfirm');
+const aeCloseConfirm = aeEl('closeConfirm');
 
 // ---------- State ----------
-let searchTerm = '';
-let categoryValue = 'all';
+let aeEvents = [];
+let aeFilter = 'all';
+let aeSearch = '';
 
 // ---------- Sidebar ----------
-const savedState = localStorage.getItem('sidebarCollapsed');
-if (savedState === 'true') {
-  sidebar.classList.add('collapsed');
-  main.classList.add('expanded');
+if (aeSidebar) {
+  const saved = localStorage.getItem('sidebarCollapsed');
+  if (saved === 'true') {
+    aeSidebar.classList.add('collapsed');
+    aeMain.classList.add('expanded');
+  }
 }
 
-toggleBtn.addEventListener('click', () => {
-  sidebar.classList.toggle('collapsed');
-  main.classList.toggle('expanded');
-  localStorage.setItem('sidebarCollapsed', sidebar.classList.contains('collapsed'));
-});
+if (aeToggle) {
+  aeToggle.addEventListener('click', () => {
+    aeSidebar.classList.toggle('collapsed');
+    aeMain.classList.toggle('expanded');
+    localStorage.setItem('sidebarCollapsed', aeSidebar.classList.contains('collapsed'));
+  });
+}
 
-if (window.innerWidth < 900) {
-  sidebar.classList.add('collapsed');
-  main.classList.add('expanded');
+if (window.innerWidth < 900 && aeSidebar) {
+  aeSidebar.classList.add('collapsed');
+  aeMain.classList.add('expanded');
+}
+
+if (aeLogout) {
+  aeLogout.addEventListener('click', () => {
+    if (!confirm('Log out?')) return;
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    window.location.href = 'login.html';
+  });
 }
 
 // ============================================================
-//  Data loaders
+//  Load events
 // ============================================================
-function loadEvents() {
+async function aeLoadEvents() {
   try {
-    return JSON.parse(localStorage.getItem('campusEvents') || '[]');
-  } catch { return []; }
-}
+    const res = await fetch(`${API}/events`, { headers: aeAuth() });
 
-function saveEvents(events) {
-  localStorage.setItem('campusEvents', JSON.stringify(events));
-}
-
-function logActivity(actionType, description) {
-  try {
-    const log = JSON.parse(localStorage.getItem('campusAuditLog') || '[]');
-    log.push({
-      id: 'a' + Date.now(),
-      adminName: 'Super Admin',
-      actionType,
-      description,
-      timestamp: new Date().toISOString(),
-    });
-    localStorage.setItem('campusAuditLog', JSON.stringify(log));
-  } catch {}
-}
-
-function updatePendingBadge() {
-  try {
-    const users = JSON.parse(localStorage.getItem('campusUsers') || '[]');
-    const pending = users.filter(u => u.status === 'PENDING').length;
-    pendingBadge.textContent = pending;
-    pendingBadge.setAttribute('data-count', pending);
-  } catch {}
-}
-
-// ============================================================
-//  Custom confirm
-// ============================================================
-function showConfirm({ title, message, confirmText = 'Delete' }) {
-  return new Promise((resolve) => {
-    const modal = $('confirmModal');
-    $('confirmTitle').textContent = title;
-    $('confirmMessage').innerHTML = message;
-    $('confirmBtn').textContent = confirmText;
-
-    modal.classList.remove('hidden');
-
-    function cleanup() {
-      modal.classList.add('hidden');
-      $('confirmBtn').removeEventListener('click', onConfirm);
-      $('cancelConfirm').removeEventListener('click', onCancel);
-      $('closeConfirm').removeEventListener('click', onCancel);
-      modal.removeEventListener('click', onBackdrop);
-      document.removeEventListener('keydown', onKey);
+    if (res.status === 401 || res.status === 403) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      window.location.href = 'login.html';
+      return;
     }
 
-    function onConfirm() { cleanup(); resolve(true); }
-    function onCancel() { cleanup(); resolve(false); }
-    function onBackdrop(e) { if (e.target === modal) { cleanup(); resolve(false); } }
-    function onKey(e) { if (e.key === 'Escape') { cleanup(); resolve(false); } }
-
-    $('confirmBtn').addEventListener('click', onConfirm);
-    $('cancelConfirm').addEventListener('click', onCancel);
-    $('closeConfirm').addEventListener('click', onCancel);
-    modal.addEventListener('click', onBackdrop);
-    document.addEventListener('keydown', onKey);
-  });
+    if (!res.ok) throw new Error('Failed to load events');
+    aeEvents = await res.json();
+    aeRender();
+  } catch (err) {
+    console.error('Load error:', err);
+    if (aeEventsList) {
+      aeEventsList.innerHTML = `<p style="color:#dc2626;padding:20px;">Cannot reach server: ${err.message}</p>`;
+    }
+  }
 }
 
 // ============================================================
 //  Render
 // ============================================================
-function render() {
-  eventsList.innerHTML = '';
-  updatePendingBadge();
+function aeRender() {
+  if (!aeEventsList) return;
+  aeEventsList.innerHTML = '';
 
-  let events = loadEvents();
+  let filtered = aeEvents;
 
-  if (categoryValue !== 'all') {
-    events = events.filter(e => e.category === categoryValue);
+  if (aeFilter !== 'all') {
+    filtered = filtered.filter(e => (e.category || '').toLowerCase() === aeFilter);
   }
 
-  if (searchTerm) {
-    const q = searchTerm.toLowerCase();
-    events = events.filter(e =>
+  if (aeSearch) {
+    const q = aeSearch.toLowerCase();
+    filtered = filtered.filter(e =>
       (e.title || '').toLowerCase().includes(q) ||
       (e.venue || '').toLowerCase().includes(q) ||
-      (e.createdBy || '').toLowerCase().includes(q)
+      (e.createdByName || '').toLowerCase().includes(q)
     );
   }
 
-  events.sort((a, b) => new Date(a.date) - new Date(b.date));
+  filtered.sort((a, b) => new Date(a.date) - new Date(b.date));
 
-  eventsCount.textContent = `${events.length} event${events.length === 1 ? '' : 's'}`;
+  if (aeEventsCount) {
+    aeEventsCount.textContent = `${filtered.length} event${filtered.length === 1 ? '' : 's'}`;
+  }
 
-  if (events.length === 0) {
-    eventsList.classList.add('hidden');
-    emptyState.classList.remove('hidden');
+  if (filtered.length === 0) {
+    if (aeEmptyState) aeEmptyState.classList.remove('hidden');
     return;
   }
 
-  eventsList.classList.remove('hidden');
-  emptyState.classList.add('hidden');
+  if (aeEmptyState) aeEmptyState.classList.add('hidden');
 
-  events.forEach(ev => {
-    eventsList.appendChild(createEventCard(ev));
+  filtered.forEach(ev => {
+    aeEventsList.appendChild(aeCreateCard(ev));
   });
 }
 
-function createEventCard(ev) {
+function aeCreateCard(ev) {
   const card = document.createElement('div');
   card.className = 'event-card';
 
-  const catLabel = ev.category.charAt(0).toUpperCase() + ev.category.slice(1);
-  const dateLabel = formatDate(ev.date);
+  const dateLabel = aeFormatDate(ev.date);
+  const cat = (ev.category || 'general').toLowerCase();
 
   card.innerHTML = `
-    <div class="event-cat-strip cat-${ev.category}"></div>
+    <div class="event-cat-strip cat-${cat}"></div>
     <div class="event-body" data-action="view">
       <div class="event-header">
-        <span class="event-category-pill cat-${ev.category}">${catLabel}</span>
+        <span class="event-category-pill cat-${cat}">${ev.category || 'General'}</span>
+        <span class="event-creator">${aeEscape(ev.createdByName || 'Staff')}</span>
       </div>
-      <div class="event-title">${escapeHtml(ev.title)}</div>
+      <div class="event-title">${aeEscape(ev.title)}</div>
       <div class="event-meta">
-        <span>📅 ${dateLabel} · ${escapeHtml(ev.time || '')}</span>
-        <span>📍 ${escapeHtml(ev.venue || '')}</span>
-        <span>👤 ${escapeHtml(ev.createdBy || 'Unknown')}</span>
+        <span>📅 ${dateLabel} · ${(ev.time || '').substring(0,5)}</span>
+        <span>📍 ${aeEscape(ev.venue || '')}</span>
       </div>
       <div class="event-rsvp-line">
         <span><strong>${ev.going || 0}</strong> going</span>
         <span><strong>${ev.interested || 0}</strong> interested</span>
-        ${ev.capacity ? `<span>capacity: ${ev.capacity}</span>` : ''}
       </div>
     </div>
     <div class="event-actions">
       <button class="btn-delete-sm" data-action="delete">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="3 6 5 6 21 6"/>
-          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
         </svg>
         Delete
       </button>
     </div>
   `;
 
-  card.querySelector('[data-action="view"]').addEventListener('click', () => openDetail(ev.id));
-  card.querySelector('[data-action="delete"]').addEventListener('click', () => deleteEvent(ev.id));
+  const body = card.querySelector('[data-action="view"]');
+  if (body) body.addEventListener('click', () => aeOpenDetail(ev));
+
+  const delBtn = card.querySelector('[data-action="delete"]');
+  if (delBtn) {
+    delBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      aeConfirmDelete(ev);
+    });
+  }
 
   return card;
 }
@@ -198,136 +191,119 @@ function createEventCard(ev) {
 // ============================================================
 //  Detail modal
 // ============================================================
-function openDetail(id) {
-  const events = loadEvents();
-  const ev = events.find(e => e.id === id);
-  if (!ev) return;
+function aeOpenDetail(ev) {
+  if (!aeDetailModal) return;
 
-  detailTitle.textContent = 'Event Details';
+  aeDetailTitle.textContent = ev.title;
+  const dateLabel = aeFormatDateLong(ev.date);
+  const cat = (ev.category || 'general').toLowerCase();
 
-  const catLabel = ev.category.charAt(0).toUpperCase() + ev.category.slice(1);
-  const dateLabel = formatDateLong(ev.date);
-
-  detailBody.innerHTML = `
-    <div class="detail-hero cat-${ev.category}">
-      <span class="hero-pill">${catLabel}</span>
-      <div class="hero-title">${escapeHtml(ev.title)}</div>
+  aeDetailBody.innerHTML = `
+    <div class="detail-hero cat-${cat}">
+      <span class="hero-pill">${ev.category || 'General'}</span>
+      <h3>${aeEscape(ev.title)}</h3>
     </div>
-
-    <div class="detail-row">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
-        <line x1="16" y1="2" x2="16" y2="6"/>
-        <line x1="8" y1="2" x2="8" y2="6"/>
-        <line x1="3" y1="10" x2="21" y2="10"/>
-      </svg>
-      <span><strong>${dateLabel}</strong> at ${escapeHtml(ev.time || '')}</span>
-    </div>
-
-    <div class="detail-row">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
-        <circle cx="12" cy="10" r="3"/>
-      </svg>
-      <span>${escapeHtml(ev.venue || '—')}</span>
-    </div>
-
-    <div class="detail-row">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-        <circle cx="12" cy="7" r="4"/>
-      </svg>
-      <span>Created by <strong>${escapeHtml(ev.createdBy || 'Unknown')}</strong></span>
-    </div>
-
-    ${ev.description ? `<p class="detail-desc">${escapeHtml(ev.description)}</p>` : ''}
-
-    <div class="detail-stats">
-      <div class="detail-stat">
-        <span class="detail-stat-num">${ev.going || 0}</span>
-        <span class="detail-stat-lbl">Going</span>
-      </div>
-      <div class="detail-stat">
-        <span class="detail-stat-num">${ev.interested || 0}</span>
-        <span class="detail-stat-lbl">Interested</span>
-      </div>
+    <div class="detail-row"><strong>${dateLabel}</strong> at ${(ev.time || '').substring(0,5)}</div>
+    <div class="detail-row">${aeEscape(ev.venue || '')}</div>
+    <div class="detail-row">Created by <strong>${aeEscape(ev.createdByName || 'Staff')}</strong></div>
+    <p class="detail-desc">${aeEscape(ev.description || '')}</p>
+    <div class="detail-rsvp-summary">
+      <div class="rsvp-stat"><span class="rsvp-stat-num">${ev.going || 0}</span><span class="rsvp-stat-lbl">Going</span></div>
+      <div class="rsvp-stat"><span class="rsvp-stat-num">${ev.interested || 0}</span><span class="rsvp-stat-lbl">Interested</span></div>
     </div>
   `;
 
-  detailActions.innerHTML = `
-    <button class="btn-ghost-dark" id="closeDetailBtn">Close</button>
-    <button class="btn-danger" id="deleteFromDetailBtn">Delete Event</button>
-  `;
-
-  $('closeDetailBtn').addEventListener('click', closeDetailModal);
-  $('deleteFromDetailBtn').addEventListener('click', () => {
-    closeDetailModal();
-    deleteEvent(id);
+  aeDetailActions.innerHTML = `<button class="btn-danger" id="aeDelBtn">Delete Event</button>`;
+  document.getElementById('aeDelBtn').addEventListener('click', () => {
+    aeDetailModal.classList.add('hidden');
+    aeConfirmDelete(ev);
   });
 
-  detailModal.classList.remove('hidden');
+  aeDetailModal.classList.remove('hidden');
 }
 
-function closeDetailModal() {
-  detailModal.classList.add('hidden');
+if (aeCloseDetail) {
+  aeCloseDetail.addEventListener('click', () => aeDetailModal.classList.add('hidden'));
 }
 
-closeDetail.addEventListener('click', closeDetailModal);
-detailModal.addEventListener('click', (e) => {
-  if (e.target === detailModal) closeDetailModal();
-});
-
-// ============================================================
-//  Delete
-// ============================================================
-async function deleteEvent(id) {
-  const events = loadEvents();
-  const ev = events.find(e => e.id === id);
-  if (!ev) return;
-
-  const confirmed = await showConfirm({
-    title: 'Delete Event?',
-    message: `<strong>"${escapeHtml(ev.title)}"</strong> will be permanently removed. Students who RSVP'd will lose their RSVP. This cannot be undone.`,
-    confirmText: 'Delete Event',
+if (aeDetailModal) {
+  aeDetailModal.addEventListener('click', (e) => {
+    if (e.target === aeDetailModal) aeDetailModal.classList.add('hidden');
   });
-
-  if (!confirmed) return;
-
-  saveEvents(events.filter(e => e.id !== id));
-  logActivity('delete', `deleted the event "${ev.title}" created by ${ev.createdBy || 'unknown'}`);
-  render();
 }
 
 // ============================================================
-//  Filters + search
+//  Confirm delete
 // ============================================================
-categoryFilter.addEventListener('change', () => {
-  categoryValue = categoryFilter.value;
-  render();
-});
+let aePendingDelete = null;
 
-let searchTimeout;
-searchInput.addEventListener('input', () => {
-  clearTimeout(searchTimeout);
-  searchTimeout = setTimeout(() => {
-    searchTerm = searchInput.value.trim();
-    render();
-  }, 200);
-});
-
-// ============================================================
-//  Escape key
-// ============================================================
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !detailModal.classList.contains('hidden')) {
-    closeDetailModal();
+function aeConfirmDelete(ev) {
+  aePendingDelete = ev;
+  if (aeConfirmTitle) aeConfirmTitle.textContent = 'Delete Event';
+  if (aeConfirmMessage) {
+    aeConfirmMessage.innerHTML = `Delete <strong>"${aeEscape(ev.title)}"</strong>? This cannot be undone.`;
   }
-});
+  if (aeConfirmModal) aeConfirmModal.classList.remove('hidden');
+}
+
+if (aeCancelConfirm) {
+  aeCancelConfirm.addEventListener('click', () => aeConfirmModal.classList.add('hidden'));
+}
+
+if (aeCloseConfirm) {
+  aeCloseConfirm.addEventListener('click', () => aeConfirmModal.classList.add('hidden'));
+}
+
+if (aeConfirmModal) {
+  aeConfirmModal.addEventListener('click', (e) => {
+    if (e.target === aeConfirmModal) aeConfirmModal.classList.add('hidden');
+  });
+}
+
+if (aeConfirmBtn) {
+  aeConfirmBtn.addEventListener('click', async () => {
+    if (!aePendingDelete) return;
+
+    try {
+      const res = await fetch(`${API}/events/${aePendingDelete.id}`, {
+        method: 'DELETE',
+        headers: aeAuth()
+      });
+      if (!res.ok) throw new Error('Delete failed');
+      aeConfirmModal.classList.add('hidden');
+      aePendingDelete = null;
+      await aeLoadEvents();
+    } catch (err) {
+      alert('Error: ' + err.message);
+    }
+  });
+}
+
+// ============================================================
+//  Filters
+// ============================================================
+if (aeCategoryFilter) {
+  aeCategoryFilter.addEventListener('change', () => {
+    aeFilter = aeCategoryFilter.value;
+    aeRender();
+  });
+}
+
+if (aeSearchInput) {
+  let t;
+  aeSearchInput.addEventListener('input', () => {
+    clearTimeout(t);
+    t = setTimeout(() => {
+      aeSearch = aeSearchInput.value.trim();
+      aeRender();
+    }, 200);
+  });
+}
 
 // ============================================================
 //  Helpers
 // ============================================================
-function escapeHtml(str) {
+function aeEscape(str) {
   if (!str) return '';
   return String(str)
     .replace(/&/g, '&amp;')
@@ -337,19 +313,19 @@ function escapeHtml(str) {
     .replace(/'/g, '&#039;');
 }
 
-function formatDate(iso) {
-  if (!iso) return '—';
+function aeFormatDate(iso) {
+  if (!iso) return '';
   return new Date(iso).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' });
 }
 
-function formatDateLong(iso) {
-  if (!iso) return '—';
+function aeFormatDateLong(iso) {
+  if (!iso) return '';
   return new Date(iso).toLocaleDateString('en-ZA', {
-    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
   });
 }
 
 // ============================================================
 //  Init
 // ============================================================
-render();
+aeLoadEvents();

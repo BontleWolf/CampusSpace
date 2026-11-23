@@ -1,27 +1,39 @@
 // ============================================================
-//  Events page — browse + RSVP only (students)
+//  Student Events — real backend, RSVP support
 // ============================================================
 
+const API = 'http://localhost:8080/api';
+
+function authHeaders() {
+  const token = localStorage.getItem('token');
+  return {
+    'Content-Type': 'application/json',
+    ...(token && { 'Authorization': `Bearer ${token}` })
+  };
+}
+
+function $(id) { return document.getElementById(id); }
+
 // ---------- Element refs ----------
-const sidebar = document.getElementById('sidebar');
-const main = document.getElementById('main');
-const toggleBtn = document.getElementById('sidebarToggle');
-const logoutBtn = document.getElementById('logoutBtn');
-const eventsGrid = document.getElementById('eventsGrid');
-const emptyState = document.getElementById('emptyState');
-const emptyTitle = document.getElementById('emptyTitle');
-const emptyMsg = document.getElementById('emptyMsg');
-const eventsCount = document.getElementById('eventsCount');
+const sidebar = $('sidebar');
+const main = $('main');
+const toggleBtn = $('sidebarToggle');
+const logoutBtn = $('logoutBtn');
+const eventsGrid = $('eventsGrid');
+const emptyState = $('emptyState');
+const emptyTitle = $('emptyTitle');
+const emptyMsg = $('emptyMsg');
+const eventsCount = $('eventsCount');
 const filterTabs = document.querySelectorAll('.filter-tab');
 
-const detailModal = document.getElementById('detailModal');
-const closeDetail = document.getElementById('closeDetail');
-const detailTitle = document.getElementById('detailTitle');
-const detailBody = document.getElementById('detailBody');
-const detailActions = document.getElementById('detailActions');
+const detailModal = $('detailModal');
+const closeDetail = $('closeDetail');
+const detailTitle = $('detailTitle');
+const detailBody = $('detailBody');
+const detailActions = $('detailActions');
 
 // ---------- State ----------
-let events = loadEvents();
+let events = [];
 let currentFilter = 'all';
 
 // ---------- Sidebar ----------
@@ -43,119 +55,45 @@ if (window.innerWidth < 900) {
 }
 
 logoutBtn.addEventListener('click', () => {
-  if (!confirm('Are you sure you want to log out?')) return;
+  if (!confirm('Log out?')) return;
   localStorage.removeItem('token');
   localStorage.removeItem('user');
   window.location.href = 'login.html';
 });
 
 // ============================================================
-//  Storage + mock data
+//  Load
 // ============================================================
-function loadEvents() {
+async function loadEvents() {
   try {
-    const raw = localStorage.getItem('campusEvents');
-    if (raw) return JSON.parse(raw);
-    const mock = getMockEvents();
-    localStorage.setItem('campusEvents', JSON.stringify(mock));
-    return mock;
-  } catch {
-    return [];
+    const res = await fetch(`${API}/events`, { headers: authHeaders() });
+    if (res.status === 401 || res.status === 403) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      window.location.href = 'login.html';
+      return;
+    }
+    if (!res.ok) throw new Error('Failed to load events');
+    events = await res.json();
+    render();
+  } catch (err) {
+    console.error(err);
+    eventsGrid.innerHTML = `<p style="color:#dc2626;">Cannot reach server: ${err.message}</p>`;
   }
 }
 
-function saveEvents() {
-  localStorage.setItem('campusEvents', JSON.stringify(events));
-}
-
-function getMockEvents() {
-  const today = new Date();
-  const d = (daysAhead) => {
-    const x = new Date(today);
-    x.setDate(today.getDate() + daysAhead);
-    return x.toISOString().split('T')[0];
-  };
-
-  return [
-    {
-      id: 'e1',
-      title: 'Tech Career Fair 2026',
-      description: 'Meet recruiters from top tech companies. Bring your CV and portfolio. Dress smart-casual.',
-      category: 'academic',
-      date: d(2),
-      time: '10:00',
-      venue: 'Main Hall, Pretoria Campus',
-      capacity: 200,
-      going: 87,
-      rsvp: null,
-      createdBy: 'Faculty of ICT',
-    },
-    {
-      id: 'e2',
-      title: 'Spring Day Braai',
-      description: 'Free boerewors rolls, music, and games. Bring your friends and enjoy the sunshine!',
-      category: 'social',
-      date: d(5),
-      time: '12:00',
-      venue: 'Soshanguve Campus Lawn',
-      capacity: 100,
-      going: 64,
-      rsvp: null,
-      createdBy: 'SRC',
-    },
-    {
-      id: 'e3',
-      title: 'Hackathon Kickoff',
-      description: '48-hour coding marathon. Form teams, pick a problem, build something real. Food provided.',
-      category: 'academic',
-      date: d(9),
-      time: '08:00',
-      venue: 'ICT Building, Lab 4',
-      capacity: 60,
-      going: 41,
-      rsvp: null,
-      createdBy: 'CS Society',
-    },
-    {
-      id: 'e4',
-      title: 'Inter-Faculty Soccer Finals',
-      description: 'Support your faculty! Come cheer for your team in the finals. Free entry.',
-      category: 'sports',
-      date: d(12),
-      time: '15:00',
-      venue: 'Sports Field A',
-      capacity: 300,
-      going: 156,
-      rsvp: null,
-      createdBy: 'Sports Department',
-    },
-    {
-      id: 'e5',
-      title: 'Cultural Dance Showcase',
-      description: 'An evening of music and dance from across South Africa. Free entry, donations welcome.',
-      category: 'cultural',
-      date: d(15),
-      time: '18:00',
-      venue: 'Auditorium, Building 7',
-      capacity: 150,
-      going: 72,
-      rsvp: null,
-      createdBy: 'Arts Council',
-    },
-  ];
-}
-
 // ============================================================
-//  Render events grid
+//  Render
 // ============================================================
-function renderEvents() {
+function render() {
   eventsGrid.innerHTML = '';
 
   let filtered = events;
+
   if (currentFilter === 'mine') {
-    filtered = events.filter(e => e.rsvp);
+    filtered = events.filter(e => e.myRsvp);
   } else if (currentFilter !== 'all') {
-    filtered = events.filter(e => e.category === currentFilter);
+    filtered = events.filter(e => (e.category || '').toLowerCase() === currentFilter);
   }
 
   filtered.sort((a, b) => new Date(a.date) - new Date(b.date));
@@ -165,13 +103,12 @@ function renderEvents() {
   if (filtered.length === 0) {
     eventsGrid.classList.add('hidden');
     emptyState.classList.remove('hidden');
-
     if (currentFilter === 'mine') {
       emptyTitle.textContent = "You haven't RSVP'd to anything yet";
       emptyMsg.textContent = 'Browse upcoming events and click RSVP to add them here.';
     } else {
       emptyTitle.textContent = 'No events to show';
-      emptyMsg.textContent = 'Try a different filter, or check back later.';
+      emptyMsg.textContent = 'Try a different filter.';
     }
     return;
   }
@@ -179,28 +116,30 @@ function renderEvents() {
   eventsGrid.classList.remove('hidden');
   emptyState.classList.add('hidden');
 
-  filtered.forEach(event => {
-    eventsGrid.appendChild(createEventCard(event));
-  });
+  filtered.forEach(ev => eventsGrid.appendChild(createCard(ev)));
 }
 
-function createEventCard(event) {
+function createCard(ev) {
   const card = document.createElement('div');
   card.className = 'event-card';
 
-  const dateLabel = formatDate(event.date);
-  const capacityPercent = event.capacity ? Math.min((event.going / event.capacity) * 100, 100) : 0;
+  const dateLabel = formatDate(ev.date);
+  const cat = (ev.category || 'general').toLowerCase();
+  const capacityPercent = ev.capacity ? Math.min(((ev.going || 0) / ev.capacity) * 100, 100) : 0;
   let fillClass = '';
   if (capacityPercent >= 100) fillClass = 'full';
   else if (capacityPercent >= 75) fillClass = 'warning';
 
+  const isGoing = ev.myRsvp === 'GOING';
+  const isInterested = ev.myRsvp === 'INTERESTED';
+
   card.innerHTML = `
-    <div class="event-header cat-${event.category}">
-      <span class="event-category-pill">${event.category}</span>
+    <div class="event-header cat-${cat}">
+      <span class="event-category-pill">${ev.category || 'General'}</span>
     </div>
     <div class="event-body">
-      <h3 class="event-title" data-id="${event.id}">${escapeHtml(event.title)}</h3>
-      <p class="event-description">${escapeHtml(event.description || 'No description provided.')}</p>
+      <h3 class="event-title">${escapeHtml(ev.title)}</h3>
+      <p class="event-description">${escapeHtml(ev.description || '')}</p>
       <div class="event-meta-row">
         <div class="event-meta">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -209,145 +148,111 @@ function createEventCard(event) {
             <line x1="8" y1="2" x2="8" y2="6"/>
             <line x1="3" y1="10" x2="21" y2="10"/>
           </svg>
-          <span>${dateLabel} · ${event.time}</span>
+          <span>${dateLabel} · ${(ev.time || '').substring(0,5)}</span>
         </div>
         <div class="event-meta">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
             <circle cx="12" cy="10" r="3"/>
           </svg>
-          <span>${escapeHtml(event.venue)}</span>
+          <span>${escapeHtml(ev.venue || '')}</span>
         </div>
-        ${event.capacity ? `
+        ${ev.capacity ? `
         <div class="event-capacity">
           <div class="capacity-bar">
             <div class="capacity-fill ${fillClass}" style="width:${capacityPercent}%"></div>
           </div>
-          <span class="capacity-text">${event.going}/${event.capacity} going</span>
+          <span class="capacity-text">${ev.going || 0}/${ev.capacity} going</span>
         </div>
         ` : ''}
       </div>
     </div>
     <div class="event-footer">
-      <button class="btn-rsvp ${event.rsvp === 'going' ? 'rsvped' : ''}" data-id="${event.id}">
-        ${event.rsvp === 'going' ? '✓ Going' : 'RSVP'}
+      <button class="btn-rsvp ${isGoing ? 'rsvped' : ''}" data-action="rsvp" data-id="${ev.id}">
+        ${isGoing ? '✓ Going' : 'RSVP'}
       </button>
-      <button class="btn-interested ${event.rsvp === 'interested' ? 'interested' : ''}" data-id="${event.id}">
-        ${event.rsvp === 'interested' ? '✓ Interested' : 'Interested'}
+      <button class="btn-interested ${isInterested ? 'interested' : ''}" data-action="interested" data-id="${ev.id}">
+        ${isInterested ? '✓ Interested' : 'Interested'}
       </button>
     </div>
   `;
 
-  card.querySelector('.event-title').addEventListener('click', () => openDetail(event.id));
-  card.querySelector('.btn-rsvp').addEventListener('click', () => toggleRsvp(event.id, 'going'));
-  card.querySelector('.btn-interested').addEventListener('click', () => toggleRsvp(event.id, 'interested'));
+  card.querySelector('[data-action="rsvp"]').addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleRsvp(ev.id, 'GOING');
+  });
+  card.querySelector('[data-action="interested"]').addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleRsvp(ev.id, 'INTERESTED');
+  });
+  card.querySelector('.event-title').addEventListener('click', () => openDetail(ev));
 
   return card;
 }
 
 // ============================================================
-//  RSVP toggle
+//  RSVP
 // ============================================================
-function toggleRsvp(id, type) {
-  const event = events.find(e => e.id === id);
-  if (!event) return;
+async function toggleRsvp(id, type) {
+  const ev = events.find(e => e.id === id);
+  if (!ev) return;
 
-  if (event.rsvp === type) {
-    // Clicking same state → remove RSVP
-    if (type === 'going') event.going = Math.max(0, event.going - 1);
-    event.rsvp = null;
-  } else {
-    // Switching states
-    if (event.rsvp === 'going' && type !== 'going') {
-      event.going = Math.max(0, event.going - 1);
-    }
-    if (type === 'going' && event.rsvp !== 'going') {
-      if (event.capacity && event.going >= event.capacity) {
-        return alert('This event is full. Mark yourself as Interested instead.');
+  // If already this state, remove RSVP (toggle off)
+  const newStatus = ev.myRsvp === type ? null : type;
+
+  try {
+    const res = await fetch(`${API}/events/${id}/rsvp`, {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ status: newStatus }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      if (data.full) {
+        alert('Event is full. Mark yourself as Interested instead.');
+      } else {
+        alert(data.message || 'RSVP failed');
       }
-      event.going += 1;
+      return;
     }
-    event.rsvp = type;
-  }
-
-  saveEvents();
-  renderEvents();
-
-  if (!detailModal.classList.contains('hidden')) {
-    openDetail(id);
+    await loadEvents();
+  } catch (err) {
+    alert('Error: ' + err.message);
   }
 }
 
 // ============================================================
 //  Detail modal
 // ============================================================
-function openDetail(id) {
-  const event = events.find(e => e.id === id);
-  if (!event) return;
-
-  detailTitle.textContent = event.title;
-
-  const dateLabel = formatDateLong(event.date);
-  const capacityPercent = event.capacity ? Math.min((event.going / event.capacity) * 100, 100) : 0;
+function openDetail(ev) {
+  detailTitle.textContent = ev.title;
+  const dateLabel = formatDateLong(ev.date);
 
   detailBody.innerHTML = `
-    <div class="detail-hero cat-${event.category}">
-      <span class="hero-pill">${event.category}</span>
-      <h3>${escapeHtml(event.title)}</h3>
+    <div class="detail-hero cat-${(ev.category || 'general').toLowerCase()}">
+      <span class="hero-pill">${ev.category || 'General'}</span>
+      <h3>${escapeHtml(ev.title)}</h3>
     </div>
-
-    <div class="detail-row">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
-        <line x1="16" y1="2" x2="16" y2="6"/>
-        <line x1="8" y1="2" x2="8" y2="6"/>
-        <line x1="3" y1="10" x2="21" y2="10"/>
-      </svg>
-      <span><strong>${dateLabel}</strong> at ${event.time}</span>
+    <div class="detail-row"><strong>${dateLabel}</strong> at ${(ev.time || '').substring(0,5)}</div>
+    <div class="detail-row">${escapeHtml(ev.venue || '')}</div>
+    <div class="detail-row">Organized by <strong>${escapeHtml(ev.createdByName || 'Staff')}</strong></div>
+    <p class="detail-desc">${escapeHtml(ev.description || '')}</p>
+    <div class="detail-rsvp-summary">
+      <div class="rsvp-stat"><span class="rsvp-stat-num">${ev.going || 0}</span><span class="rsvp-stat-lbl">Going</span></div>
+      <div class="rsvp-stat"><span class="rsvp-stat-num">${ev.interested || 0}</span><span class="rsvp-stat-lbl">Interested</span></div>
     </div>
-
-    <div class="detail-row">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
-        <circle cx="12" cy="10" r="3"/>
-      </svg>
-      <span>${escapeHtml(event.venue)}</span>
-    </div>
-
-    <div class="detail-row">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-        <circle cx="9" cy="7" r="4"/>
-      </svg>
-      <span><strong>${event.going}</strong>${event.capacity ? ` / ${event.capacity}` : ''} going${event.capacity && capacityPercent >= 100 ? ' · <span style="color:#dc2626;font-weight:700;">FULL</span>' : ''}</span>
-    </div>
-
-    <div class="detail-row">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-        <circle cx="12" cy="7" r="4"/>
-      </svg>
-      <span>Organized by <strong>${escapeHtml(event.createdBy)}</strong></span>
-    </div>
-
-    <p class="detail-desc">${escapeHtml(event.description || 'No description provided.')}</p>
   `;
 
-  // Action buttons
-  const isGoing = event.rsvp === 'going';
-  const isInterested = event.rsvp === 'interested';
+  const isGoing = ev.myRsvp === 'GOING';
+  const isInterested = ev.myRsvp === 'INTERESTED';
 
   detailActions.innerHTML = `
-    <button class="btn-rsvp ${isGoing ? 'rsvped' : ''}" id="detailRsvpBtn">
-      ${isGoing ? '✓ Going' : 'RSVP'}
-    </button>
-    <button class="btn-interested ${isInterested ? 'interested' : ''}" id="detailInterestedBtn">
-      ${isInterested ? '✓ Interested' : 'Interested'}
-    </button>
+    <button class="btn-rsvp ${isGoing ? 'rsvped' : ''}" id="dRsvp">${isGoing ? '✓ Going' : 'RSVP'}</button>
+    <button class="btn-interested ${isInterested ? 'interested' : ''}" id="dInt">${isInterested ? '✓ Interested' : 'Interested'}</button>
   `;
 
-  document.getElementById('detailRsvpBtn').addEventListener('click', () => toggleRsvp(id, 'going'));
-  document.getElementById('detailInterestedBtn').addEventListener('click', () => toggleRsvp(id, 'interested'));
+  document.getElementById('dRsvp').addEventListener('click', () => toggleRsvp(ev.id, 'GOING'));
+  document.getElementById('dInt').addEventListener('click', () => toggleRsvp(ev.id, 'INTERESTED'));
 
   detailModal.classList.remove('hidden');
 }
@@ -362,24 +267,15 @@ detailModal.addEventListener('click', (e) => {
 });
 
 // ============================================================
-//  Filter tabs
+//  Filters
 // ============================================================
 filterTabs.forEach(tab => {
   tab.addEventListener('click', () => {
     filterTabs.forEach(t => t.classList.remove('active'));
     tab.classList.add('active');
     currentFilter = tab.dataset.filter;
-    renderEvents();
+    render();
   });
-});
-
-// ============================================================
-//  Escape key closes modal
-// ============================================================
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !detailModal.classList.contains('hidden')) {
-    closeDetailModal();
-  }
 });
 
 // ============================================================
@@ -387,30 +283,21 @@ document.addEventListener('keydown', (e) => {
 // ============================================================
 function escapeHtml(str) {
   if (!str) return '';
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
+  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
 }
 
 function formatDate(iso) {
-  const d = new Date(iso);
-  return d.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' });
+  if (!iso) return '';
+  return new Date(iso).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' });
 }
 
 function formatDateLong(iso) {
-  const d = new Date(iso);
-  return d.toLocaleDateString('en-ZA', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
+  if (!iso) return '';
+  return new Date(iso).toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 }
 
 // ============================================================
-//  Initial render
+//  Init
 // ============================================================
-renderEvents();
+loadEvents();
