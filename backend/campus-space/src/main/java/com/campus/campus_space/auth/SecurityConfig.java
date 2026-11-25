@@ -41,6 +41,7 @@ public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Excepti
             .requestMatchers("/api/events/**").authenticated()
             .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/news").hasAnyRole("ADMIN", "STAFF")
             .requestMatchers("/api/news/**").authenticated()
+            .requestMatchers("/api/community/**").authenticated()
             .anyRequest().authenticated()
         )
         .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)

@@ -1,27 +1,43 @@
 // ============================================================
-//  Community — feed, posts, likes, comments
+//  Student Community — real backend
 // ============================================================
 
+const API = 'http://localhost:8080/api';
+
+function authHeaders() {
+  const token = localStorage.getItem('token');
+  return {
+    'Content-Type': 'application/json',
+    ...(token && { 'Authorization': `Bearer ${token}` })
+  };
+}
+
+function $(id) { return document.getElementById(id); }
+
+function currentUser() {
+  try { return JSON.parse(localStorage.getItem('user') || '{}'); }
+  catch { return {}; }
+}
+
 // ---------- Element refs ----------
-const sidebar = document.getElementById('sidebar');
-const main = document.getElementById('main');
-const toggleBtn = document.getElementById('sidebarToggle');
-const logoutBtn = document.getElementById('logoutBtn');
-const feed = document.getElementById('feed');
-const emptyState = document.getElementById('emptyState');
+const sidebar = $('sidebar');
+const main = $('main');
+const toggleBtn = $('sidebarToggle');
+const logoutBtn = $('logoutBtn');
+const feed = $('feed') || $('communityFeed') || $('postsList');
+const emptyState = $('emptyState');
 const filterTabs = document.querySelectorAll('.filter-tab');
-const postContent = document.getElementById('postContent');
-const postCategory = document.getElementById('postCategory');
-const postBtn = document.getElementById('postBtn');
-const charCount = document.getElementById('charCount');
-const sortSelect = document.getElementById('sortSelect');
-const composerAvatar = document.getElementById('composerAvatar');
+const postContent = $('postContent');
+const postCategory = $('postCategory');
+const postBtn = $('postBtn');
+const charCount = $('charCount');
+const sortSelect = $('sortSelect');
+const composerAvatar = $('composerAvatar');
 
 // ---------- State ----------
-let posts = loadPosts();
+let posts = [];
 let currentFilter = 'all';
 let currentSort = 'newest';
-const currentUser = getCurrentUser();
 
 // ---------- Sidebar ----------
 const savedState = localStorage.getItem('sidebarCollapsed');
@@ -41,207 +57,93 @@ if (window.innerWidth < 900) {
   main.classList.add('expanded');
 }
 
-logoutBtn.addEventListener('click', () => {
-  if (!confirm('Are you sure you want to log out?')) return;
-  localStorage.removeItem('token');
-  localStorage.removeItem('user');
-  window.location.href = 'login.html';
-});
-
-// ============================================================
-//  Current user
-// ============================================================
-function getCurrentUser() {
-  try {
-    const raw = localStorage.getItem('user');
-    if (raw) return JSON.parse(raw);
-  } catch {}
-  return { firstName: 'Thabo', lastName: 'Mokoena', role: 'STUDENT' };
+if (logoutBtn) {
+  logoutBtn.addEventListener('click', () => {
+    if (!confirm('Log out?')) return;
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    window.location.href = 'login.html';
+  });
 }
 
-function userName() {
-  return `${currentUser.firstName || 'You'} ${currentUser.lastName || ''}`.trim();
-}
-
+// Composer avatar
 if (composerAvatar) {
-  composerAvatar.textContent = (currentUser.firstName || 'T').charAt(0).toUpperCase();
+  const u = currentUser();
+  composerAvatar.textContent = (u.firstName || 'U').charAt(0).toUpperCase();
 }
 
 // ============================================================
-//  Storage + mock data
+//  Load posts
 // ============================================================
-function loadPosts() {
+async function loadPosts() {
   try {
-    const raw = localStorage.getItem('campusPosts');
-    if (raw) return JSON.parse(raw);
-    const mock = getMockPosts();
-    localStorage.setItem('campusPosts', JSON.stringify(mock));
-    return mock;
-  } catch {
-    return [];
+    const res = await fetch(`${API}/community/posts`, { headers: authHeaders() });
+    if (res.status === 401 || res.status === 403) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      window.location.href = 'login.html';
+      return;
+    }
+    if (!res.ok) throw new Error('Failed to load posts');
+    posts = await res.json();
+    render();
+  } catch (err) {
+    console.error(err);
+    if (feed) feed.innerHTML = `<p style="color:#dc2626;padding:20px;">Cannot reach server: ${err.message}</p>`;
   }
 }
 
-function savePosts() {
-  localStorage.setItem('campusPosts', JSON.stringify(posts));
-}
-
-function getMockPosts() {
-  const now = Date.now();
-  const hoursAgo = (h) => new Date(now - h * 60 * 60 * 1000).toISOString();
-  const daysAgo = (d) => new Date(now - d * 24 * 60 * 60 * 1000).toISOString();
-
-  return [
-    {
-      id: 'p1',
-      author: 'Prof. Nkosi',
-      authorRole: 'STAFF',
-      authorDept: 'Faculty of ICT',
-      category: 'announcement',
-      content: 'Reminder: CSC301 practical exam is next Wednesday at 14:00 in Lab 4. Bring your student card. No exceptions. If you have a medical or compassionate reason to miss it, contact me BEFORE the exam date, not after.',
-      likes: ['Lerato Dlamini', 'Sipho Nkosi', 'Naledi Mthembu', 'Karabo Ndlovu'],
-      comments: [
-        {
-          author: 'Lerato Dlamini',
-          text: 'Thank you Prof. Will there be a seating plan posted?',
-          createdAt: hoursAgo(2),
-        },
-        {
-          author: 'Prof. Nkosi',
-          text: 'Yes, it will be on the lab door by Monday morning.',
-          createdAt: hoursAgo(1),
-          isStaff: true,
-        },
-      ],
-      createdAt: hoursAgo(6),
-    },
-    {
-      id: 'p2',
-      author: 'Lerato Dlamini',
-      authorRole: 'STUDENT',
-      authorDept: 'ICT, 3rd Year',
-      category: 'question',
-      content: 'Has anyone figured out the assignment 3 for INF202? I keep getting a foreign key constraint error when I try to insert into the orders table. I have checked my schema three times. Help a girl out 😅',
-      likes: ['Thabo Mokoena', 'Naledi Mthembu'],
-      comments: [
-        {
-          author: 'Sipho Nkosi',
-          text: 'Check if the customer_id in your insert actually exists in the customers table first. FK constraint means the parent row is missing.',
-          createdAt: hoursAgo(3),
-        },
-        {
-          author: 'Lerato Dlamini',
-          text: 'OMG that was it. One row from my test data had customer_id 999 that I deleted. Thank you! 🙏',
-          createdAt: hoursAgo(2),
-        },
-      ],
-      createdAt: hoursAgo(4),
-    },
-    {
-      id: 'p3',
-      author: 'Karabo Ndlovu',
-      authorRole: 'STUDENT',
-      authorDept: 'ICT, 2nd Year',
-      category: 'study-tip',
-      content: 'Pro tip for anyone doing MAT201: Professor Dlamini posts full solutions to past papers on the module page every Friday. I only found this out in week 8. Do not be like me. Check the module page regularly. Those solutions are gold for exam prep.',
-      likes: ['Thabo Mokoena', 'Lerato Dlamini', 'Sipho Nkosi', 'Naledi Mthembu', 'Zinhle Khumalo'],
-      comments: [],
-      createdAt: daysAgo(1),
-    },
-    {
-      id: 'p4',
-      author: 'Thabo Mokoena',
-      authorRole: 'STUDENT',
-      authorDept: 'ICT, 3rd Year',
-      category: 'general',
-      content: 'Anybody keen on a Friday afternoon study session for CSC301 at the library? I am free from 14:00 and I need someone to keep me accountable. I get too distracted alone. Comment if interested.',
-      likes: ['Karabo Ndlovu'],
-      comments: [
-        {
-          author: 'Naledi Mthembu',
-          text: 'Count me in! Same time same place?',
-          createdAt: daysAgo(2),
-        },
-      ],
-      createdAt: daysAgo(2),
-    },
-    {
-      id: 'p5',
-      author: 'Ms. Mokoena',
-      authorRole: 'STAFF',
-      authorDept: 'Faculty of ICT',
-      category: 'announcement',
-      content: 'Database Systems tutorials for this week have been moved from Thursday to Friday at 10:00, due to a scheduling conflict. Same venue: Building 5, Room 210. Attendance will be taken as usual.',
-      likes: ['Thabo Mokoena', 'Lerato Dlamini', 'Sipho Nkosi'],
-      comments: [],
-      createdAt: daysAgo(3),
-    },
-  ];
-}
-
 // ============================================================
-//  Render feed
+//  Render
 // ============================================================
-function renderFeed() {
+function render() {
+  if (!feed) return;
   feed.innerHTML = '';
 
   let filtered = posts;
+
   if (currentFilter !== 'all') {
-    filtered = posts.filter(p => p.category === currentFilter);
+    filtered = posts.filter(p => (p.category || '').toLowerCase() === currentFilter.toLowerCase());
   }
 
   if (currentSort === 'popular') {
-    filtered.sort((a, b) => b.likes.length - a.likes.length);
+    filtered = [...filtered].sort((a, b) => (b.likeCount || 0) - (a.likeCount || 0));
   } else {
-    filtered.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    filtered = [...filtered].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   }
 
   if (filtered.length === 0) {
-    feed.classList.add('hidden');
-    emptyState.classList.remove('hidden');
+    if (emptyState) emptyState.classList.remove('hidden');
     return;
   }
 
-  feed.classList.remove('hidden');
-  emptyState.classList.add('hidden');
+  if (emptyState) emptyState.classList.add('hidden');
 
-  filtered.forEach(post => {
-    feed.appendChild(createPostCard(post));
-  });
+  filtered.forEach(p => feed.appendChild(createPostCard(p)));
 }
 
 function createPostCard(post) {
   const card = document.createElement('div');
-  const isOfficial = post.authorRole === 'STAFF';
+  const isOfficial = (post.authorRole || '').toUpperCase() === 'STAFF' || (post.authorRole || '').toUpperCase() === 'ADMIN';
   card.className = 'post-card' + (isOfficial ? ' is-official' : '');
 
-  const isLiked = post.likes.includes(userName());
-  const initials = getInitials(post.author);
+  const initials = getInitials(post.authorName || 'User');
   const timeAgo = formatRelativeTime(post.createdAt);
-  const categoryLabel = {
+  const catLabel = {
     general: 'General',
     question: 'Question',
-    'study-tip': 'Study Tip',
-    announcement: 'Announcement',
-  }[post.category] || post.category;
-
-  const commentsHtml = post.comments.map(c => `
-    <div class="comment">
-      <div class="comment-avatar">${getInitials(c.author)}</div>
-      <div class="comment-body">
-        <div class="comment-author">${escapeHtml(c.author)}${c.isStaff ? ' <span class="official-badge" style="font-size:9px;padding:1px 6px;"><svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>Staff</span>' : ''}</div>
-        <div class="comment-text">${escapeHtml(c.text)}</div>
-        <div class="comment-time">${formatRelativeTime(c.createdAt)}</div>
-      </div>
-    </div>
-  `).join('');
+    'study_tip': 'Study Tip',
+    study_tip: 'Study Tip',
+    announcement: 'Announcement'
+  }[String(post.category || '').toLowerCase()] || post.category || 'General';
+  const cat = String(post.category || 'general').toLowerCase().replace('_', '-');
 
   card.innerHTML = `
     <div class="post-header">
       <div class="post-avatar ${isOfficial ? 'staff' : ''}">${initials}</div>
       <div class="post-meta">
         <div class="post-author">
-          <span class="post-author-name">${escapeHtml(post.author)}</span>
+          <span class="post-author-name">${escapeHtml(post.authorName || 'User')}</span>
           ${isOfficial ? `
             <span class="official-badge">
               <svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
@@ -249,212 +151,216 @@ function createPostCard(post) {
             </span>
           ` : ''}
         </div>
-        <div class="post-author-sub">${escapeHtml(post.authorDept || '')} · ${timeAgo}</div>
+        <div class="post-author-sub">${post.authorRole || 'STUDENT'} · ${timeAgo}</div>
       </div>
-      <span class="post-category-pill cat-${post.category}">${categoryLabel}</span>
+      <span class="post-category-pill cat-${cat}">${catLabel}</span>
     </div>
-
     <div class="post-content">${escapeHtml(post.content)}</div>
-
     <div class="post-actions">
-      <button class="post-action like-btn ${isLiked ? 'liked' : ''}" data-id="${post.id}">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="${isLiked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <button class="post-action like-btn ${post.likedByMe ? 'liked' : ''}" data-id="${post.id}">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="${post.likedByMe ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
         </svg>
-        <span>${post.likes.length}</span>
+        <span>${post.likeCount || 0}</span>
       </button>
       <button class="post-action comment-toggle" data-id="${post.id}">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
         </svg>
-        <span>${post.comments.length}</span>
+        <span>${post.commentCount || 0}</span>
       </button>
     </div>
-
     <div class="comments-section" id="comments-${post.id}">
-      ${commentsHtml}
+      <div class="comments-list" id="comments-list-${post.id}"></div>
       <div class="comment-composer">
-        <input type="text" class="comment-input" placeholder="Write a comment…" data-id="${post.id}" maxlength="300" />
+        <input type="text" class="comment-input" placeholder="Write a comment…" data-id="${post.id}" maxlength="500" />
         <button class="comment-submit" data-id="${post.id}">Post</button>
       </div>
     </div>
   `;
 
-  // Like button
   card.querySelector('.like-btn').addEventListener('click', () => toggleLike(post.id));
-
-  // Comment toggle
   card.querySelector('.comment-toggle').addEventListener('click', () => {
     const section = document.getElementById(`comments-${post.id}`);
     section.classList.toggle('open');
+    if (section.classList.contains('open')) loadComments(post.id);
   });
 
-  // Comment submit
   const input = card.querySelector('.comment-input');
   const submit = card.querySelector('.comment-submit');
-
-  function submitComment() {
-    const text = input.value.trim();
-    if (!text) return;
-    addComment(post.id, text);
-  }
-
-  submit.addEventListener('click', submitComment);
+  const doSubmit = () => submitComment(post.id, input.value);
+  submit.addEventListener('click', doSubmit);
   input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      submitComment();
-    }
+    if (e.key === 'Enter') { e.preventDefault(); doSubmit(); }
   });
 
   return card;
 }
 
 // ============================================================
-//  Like / comment actions
+//  Like
 // ============================================================
-function toggleLike(id) {
-  const post = posts.find(p => p.id === id);
-  if (!post) return;
-
-  const me = userName();
-  const idx = post.likes.indexOf(me);
-
-  if (idx >= 0) {
-    post.likes.splice(idx, 1);
-  } else {
-    post.likes.push(me);
+async function toggleLike(id) {
+  try {
+    const res = await fetch(`${API}/community/posts/${id}/like`, {
+      method: 'POST',
+      headers: authHeaders()
+    });
+    if (!res.ok) throw new Error('Like failed');
+    await loadPosts();
+    // Re-open comments if they were open before reload
+    const openId = document.querySelector('.comments-section.open')?.id;
+    if (openId) {
+      document.getElementById(openId)?.classList.add('open');
+    }
+  } catch (err) {
+    alert('Error: ' + err.message);
   }
-
-  savePosts();
-  renderFeed();
 }
 
-function addComment(id, text) {
-  const post = posts.find(p => p.id === id);
-  if (!post) return;
+// ============================================================
+//  Comments
+// ============================================================
+async function loadComments(postId) {
+  try {
+    const res = await fetch(`${API}/community/posts/${postId}/comments`, { headers: authHeaders() });
+    if (!res.ok) return;
+    const comments = await res.json();
+    const list = document.getElementById(`comments-list-${postId}`);
+    if (!list) return;
 
-  post.comments.push({
-    author: userName(),
-    text,
-    createdAt: new Date().toISOString(),
-  });
+    list.innerHTML = '';
+    if (comments.length === 0) {
+      list.innerHTML = '<p style="font-size:12px;color:var(--ink-dim);padding:8px 0;">No comments yet.</p>';
+      return;
+    }
+    comments.forEach(c => {
+      const div = document.createElement('div');
+      div.className = 'comment';
+      div.innerHTML = `
+        <div class="comment-avatar">${getInitials(c.authorName || 'User')}</div>
+        <div class="comment-body">
+          <div class="comment-author">${escapeHtml(c.authorName || 'User')}</div>
+          <div class="comment-text">${escapeHtml(c.content)}</div>
+          <div class="comment-time">${formatRelativeTime(c.createdAt)}</div>
+        </div>
+      `;
+      list.appendChild(div);
+    });
+  } catch (err) {
+    console.error(err);
+  }
+}
 
-  savePosts();
-  renderFeed();
-
-  // Re-open the comments section so the user sees their comment
-  const section = document.getElementById(`comments-${id}`);
-  if (section) section.classList.add('open');
+async function submitComment(postId, text) {
+  if (!text.trim()) return;
+  try {
+    const res = await fetch(`${API}/community/posts/${postId}/comments`, {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ content: text.trim() })
+    });
+    if (!res.ok) throw new Error('Comment failed');
+    await loadPosts();
+    document.getElementById(`comments-${postId}`)?.classList.add('open');
+    await loadComments(postId);
+  } catch (err) {
+    alert('Error: ' + err.message);
+  }
 }
 
 // ============================================================
 //  Composer
 // ============================================================
-postContent.addEventListener('input', () => {
-  const len = postContent.value.length;
-  charCount.textContent = `${len} / 500`;
+if (postContent) {
+  postContent.addEventListener('input', () => {
+    const len = postContent.value.length;
+    if (charCount) {
+      charCount.textContent = `${len} / 500`;
+      charCount.classList.remove('warning', 'danger');
+      if (len > 450) charCount.classList.add('danger');
+      else if (len > 350) charCount.classList.add('warning');
+    }
+    if (postBtn) postBtn.disabled = len === 0 || len > 500;
+  });
+}
 
-  charCount.classList.remove('warning', 'danger');
-  if (len > 450) charCount.classList.add('danger');
-  else if (len > 350) charCount.classList.add('warning');
+if (postBtn) {
+  postBtn.addEventListener('click', async () => {
+    const content = postContent.value.trim();
+    if (!content) return;
 
-  postBtn.disabled = len === 0 || len > 500;
-});
+    const category = (postCategory?.value || 'general').toUpperCase();
 
-postBtn.addEventListener('click', () => {
-  const content = postContent.value.trim();
-  if (!content) return;
-
-  const newPost = {
-    id: 'p' + Date.now(),
-    author: userName(),
-    authorRole: currentUser.role === 'STAFF' ? 'STAFF' : 'STUDENT',
-    authorDept: currentUser.department || currentUser.course || '',
-    category: postCategory.value,
-    content,
-    likes: [],
-    comments: [],
-    createdAt: new Date().toISOString(),
-  };
-
-  posts.unshift(newPost);
-  savePosts();
-
-  postContent.value = '';
-  charCount.textContent = '0 / 500';
-  postBtn.disabled = true;
-
-  // Reset filter to All so the new post is visible
-  currentFilter = 'all';
-  filterTabs.forEach(t => t.classList.remove('active'));
-  document.querySelector('.filter-tab[data-filter="all"]').classList.add('active');
-
-  renderFeed();
-
-  // Scroll to the top where the new post appears
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-});
+    try {
+      const res = await fetch(`${API}/community/posts`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ content, category })
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || 'Post failed');
+      }
+      postContent.value = '';
+      if (charCount) charCount.textContent = '0 / 500';
+      if (postBtn) postBtn.disabled = true;
+      await loadPosts();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      alert('Error: ' + err.message);
+    }
+  });
+}
 
 // ============================================================
-//  Filter & sort
+//  Filters + sort
 // ============================================================
 filterTabs.forEach(tab => {
   tab.addEventListener('click', () => {
     filterTabs.forEach(t => t.classList.remove('active'));
     tab.classList.add('active');
     currentFilter = tab.dataset.filter;
-    renderFeed();
+    render();
   });
 });
 
-sortSelect.addEventListener('change', () => {
-  currentSort = sortSelect.value;
-  renderFeed();
-});
+if (sortSelect) {
+  sortSelect.addEventListener('change', () => {
+    currentSort = sortSelect.value;
+    render();
+  });
+}
 
 // ============================================================
 //  Helpers
 // ============================================================
 function escapeHtml(str) {
   if (!str) return '';
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
+  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
 }
 
 function getInitials(name) {
   if (!name) return '?';
-  return name
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map(w => w[0])
-    .join('')
-    .toUpperCase();
+  return name.split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
 }
 
 function formatRelativeTime(iso) {
-  const now = Date.now();
-  const then = new Date(iso).getTime();
-  const diffMs = now - then;
-  const diffMin = Math.floor(diffMs / (1000 * 60));
-  const diffHr = Math.floor(diffMs / (1000 * 60 * 60));
-  const diffDay = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-
-  if (diffMin < 1) return 'just now';
-  if (diffMin < 60) return `${diffMin}m ago`;
-  if (diffHr < 24) return `${diffHr}h ago`;
-  if (diffDay === 1) return 'yesterday';
-  if (diffDay < 7) return `${diffDay}d ago`;
-  if (diffDay < 30) return `${Math.floor(diffDay / 7)}w ago`;
+  if (!iso) return '';
+  const diffMs = Date.now() - new Date(iso).getTime();
+  const m = Math.floor(diffMs / 60000);
+  const h = Math.floor(diffMs / 3600000);
+  const d = Math.floor(diffMs / 86400000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m}m ago`;
+  if (h < 24) return `${h}h ago`;
+  if (d === 1) return 'yesterday';
+  if (d < 7) return `${d}d ago`;
   return new Date(iso).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' });
 }
 
 // ============================================================
-//  Initial render
+//  Init
 // ============================================================
-renderFeed();
+loadPosts();

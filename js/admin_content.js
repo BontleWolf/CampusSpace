@@ -1,34 +1,48 @@
 // ============================================================
-//  Admin Content — moderate posts, listings, study groups
+//  Admin Content Moderation — posts (listings/groups later)
 // ============================================================
 
+const API = 'http://localhost:8080/api';
+
+function authHeaders() {
+  const token = localStorage.getItem('token');
+  return {
+    'Content-Type': 'application/json',
+    ...(token && { 'Authorization': `Bearer ${token}` })
+  };
+}
+
+function $(id) { return document.getElementById(id); }
+
 // ---------- Element refs ----------
-const sidebar = document.getElementById('sidebar');
-const main = document.getElementById('main');
-const toggleBtn = document.getElementById('sidebarToggle');
-const pendingBadge = document.getElementById('pendingBadge');
+const sidebar = $('sidebar');
+const main = $('main');
+const toggleBtn = $('sidebarToggle');
+const logoutBtn = $('logoutBtn');
+const contentList = $('contentList') || $('postsList') || $('contentGrid');
+const emptyState = $('emptyState');
+const searchInput = $('searchInput');
+const categoryFilter = $('categoryFilter');
+const tabs = document.querySelectorAll('.content-tab');
 
-const contentTabs = document.querySelectorAll('.content-tab');
-const postsTabCount = document.getElementById('postsTabCount');
-const listingsTabCount = document.getElementById('listingsTabCount');
-const groupsTabCount = document.getElementById('groupsTabCount');
+const detailModal = $('detailModal');
+const closeDetail = $('closeDetail');
+const detailTitle = $('detailTitle');
+const detailBody = $('detailBody');
+const detailActions = $('detailActions');
 
-const searchInput = document.getElementById('searchInput');
-const categoryFilter = document.getElementById('categoryFilter');
-const contentList = document.getElementById('contentList');
-const emptyState = document.getElementById('emptyState');
-
-const detailModal = document.getElementById('detailModal');
-const closeDetail = document.getElementById('closeDetail');
-const detailTitle = document.getElementById('detailTitle');
-const detailBody = document.getElementById('detailBody');
-const detailActions = document.getElementById('detailActions');
+const confirmModal = $('confirmModal');
+const confirmTitle = $('confirmTitle');
+const confirmMessage = $('confirmMessage');
+const confirmBtn = $('confirmBtn');
+const cancelConfirm = $('cancelConfirm');
+const closeConfirm = $('closeConfirm');
 
 // ---------- State ----------
+let posts = [];
 let currentTab = 'posts';
 let searchTerm = '';
-let categoryValue = 'all';
-let detailTarget = null;
+let pendingDelete = null;
 
 // ---------- Sidebar ----------
 const savedState = localStorage.getItem('sidebarCollapsed');
@@ -48,321 +62,103 @@ if (window.innerWidth < 900) {
   main.classList.add('expanded');
 }
 
-// ============================================================
-//  Data loaders
-// ============================================================
-function loadPosts() {
-  try {
-    return JSON.parse(localStorage.getItem('campusPosts') || '[]');
-  } catch { return []; }
-}
-
-function loadListings() {
-  try {
-    return JSON.parse(localStorage.getItem('campusListings') || '[]');
-  } catch { return []; }
-}
-
-function loadGroups() {
-  try {
-    return JSON.parse(localStorage.getItem('campusStudyGroups') || '[]');
-  } catch { return []; }
-}
-
-function savePosts(posts) {
-  localStorage.setItem('campusPosts', JSON.stringify(posts));
-}
-
-function saveListings(listings) {
-  localStorage.setItem('campusListings', JSON.stringify(listings));
-}
-
-function saveGroups(groups) {
-  localStorage.setItem('campusStudyGroups', JSON.stringify(groups));
-}
-
-function logActivity(actionType, description) {
-  try {
-    const log = JSON.parse(localStorage.getItem('campusAuditLog') || '[]');
-    log.push({
-      id: 'a' + Date.now(),
-      adminName: 'Super Admin',
-      actionType,
-      description,
-      timestamp: new Date().toISOString(),
-    });
-    localStorage.setItem('campusAuditLog', JSON.stringify(log));
-  } catch {}
-}
-
-// ============================================================
-//  Custom confirm helper
-// ============================================================
-function showConfirm({ title, message, confirmText = 'Delete' }) {
-  return new Promise((resolve) => {
-    const modal = document.getElementById('confirmModal');
-    const titleEl = document.getElementById('confirmTitle');
-    const messageEl = document.getElementById('confirmMessage');
-    const confirmBtn = document.getElementById('confirmBtn');
-    const cancelBtn = document.getElementById('cancelConfirm');
-    const closeBtn = document.getElementById('closeConfirm');
-
-    titleEl.textContent = title;
-    messageEl.innerHTML = message;
-    confirmBtn.textContent = confirmText;
-
-    modal.classList.remove('hidden');
-
-    function cleanup() {
-      modal.classList.add('hidden');
-      confirmBtn.removeEventListener('click', onConfirm);
-      cancelBtn.removeEventListener('click', onCancel);
-      closeBtn.removeEventListener('click', onCancel);
-      modal.removeEventListener('click', onBackdrop);
-      document.removeEventListener('keydown', onKey);
-    }
-
-    function onConfirm() { cleanup(); resolve(true); }
-    function onCancel() { cleanup(); resolve(false); }
-    function onBackdrop(e) { if (e.target === modal) { cleanup(); resolve(false); } }
-    function onKey(e) { if (e.key === 'Escape') { cleanup(); resolve(false); } }
-
-    confirmBtn.addEventListener('click', onConfirm);
-    cancelBtn.addEventListener('click', onCancel);
-    closeBtn.addEventListener('click', onCancel);
-    modal.addEventListener('click', onBackdrop);
-    document.addEventListener('keydown', onKey);
+if (logoutBtn) {
+  logoutBtn.addEventListener('click', () => {
+    if (!confirm('Log out?')) return;
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    window.location.href = 'login.html';
   });
 }
 
 // ============================================================
-//  Update counts
+//  Load posts
 // ============================================================
-function updateCounts() {
-  const posts = loadPosts();
-  const listings = loadListings();
-  const groups = loadGroups();
-
-  postsTabCount.textContent = posts.length;
-  listingsTabCount.textContent = listings.length;
-  groupsTabCount.textContent = groups.length;
-
-  // Update pending badge in sidebar
+async function loadPosts() {
   try {
-    const users = JSON.parse(localStorage.getItem('campusUsers') || '[]');
-    const pending = users.filter(u => u.status === 'PENDING').length;
-    pendingBadge.textContent = pending;
-    pendingBadge.setAttribute('data-count', pending);
-  } catch {}
+    const res = await fetch(`${API}/community/posts`, { headers: authHeaders() });
+    if (res.status === 401 || res.status === 403) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      window.location.href = 'login.html';
+      return;
+    }
+    if (!res.ok) throw new Error('Failed to load');
+    posts = await res.json();
+    render();
+  } catch (err) {
+    console.error(err);
+    if (contentList) contentList.innerHTML = `<p style="color:#dc2626;padding:20px;">Cannot reach server: ${err.message}</p>`;
+  }
 }
 
 // ============================================================
-//  Update category filter options per tab
-// ============================================================
-function updateCategoryFilter() {
-  const options = {
-    posts: [
-      { value: 'all', label: 'All' },
-      { value: 'general', label: 'General' },
-      { value: 'question', label: 'Questions' },
-      { value: 'study-tip', label: 'Study Tips' },
-      { value: 'announcement', label: 'Announcements' },
-    ],
-    listings: [
-      { value: 'all', label: 'All' },
-      { value: 'textbooks', label: 'Textbooks' },
-      { value: 'electronics', label: 'Electronics' },
-      { value: 'furniture', label: 'Furniture' },
-      { value: 'clothing', label: 'Clothing' },
-      { value: 'services', label: 'Services' },
-      { value: 'other', label: 'Other' },
-    ],
-    groups: [
-      { value: 'all', label: 'All' },
-    ],
-  };
-
-  const list = options[currentTab] || options.posts;
-  categoryFilter.innerHTML = list
-    .map(o => `<option value="${o.value}">${o.label}</option>`)
-    .join('');
-  categoryValue = 'all';
-}
-
-// ============================================================
-//  Render list
+//  Render
 // ============================================================
 function render() {
-  contentList.innerHTML = '';
-  updateCounts();
-
-  let items = [];
-
-  if (currentTab === 'posts') {
-    items = loadPosts();
-    if (categoryValue !== 'all') {
-      items = items.filter(p => p.category === categoryValue);
-    }
-    if (searchTerm) {
-      const q = searchTerm.toLowerCase();
-      items = items.filter(p =>
-        (p.content || '').toLowerCase().includes(q) ||
-        (p.author || '').toLowerCase().includes(q)
-      );
-    }
-    items.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-  } else if (currentTab === 'listings') {
-    items = loadListings();
-    if (categoryValue !== 'all') {
-      items = items.filter(l => l.category === categoryValue);
-    }
-    if (searchTerm) {
-      const q = searchTerm.toLowerCase();
-      items = items.filter(l =>
-        (l.title || '').toLowerCase().includes(q) ||
-        (l.description || '').toLowerCase().includes(q) ||
-        (l.seller || '').toLowerCase().includes(q)
-      );
-    }
-    items.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-  } else {
-    items = loadGroups();
-    if (searchTerm) {
-      const q = searchTerm.toLowerCase();
-      items = items.filter(g =>
-        (g.name || '').toLowerCase().includes(q) ||
-        (g.description || '').toLowerCase().includes(q) ||
-        (g.module || '').toLowerCase().includes(q)
-      );
-    }
-    items.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-  }
-
-  if (items.length === 0) {
-    contentList.classList.add('hidden');
-    emptyState.classList.remove('hidden');
+  if (currentTab !== 'posts') {
+    if (contentList) contentList.innerHTML = `<p style="padding:20px;color:var(--ink-dim);">Listings and Study Groups moderation coming soon.</p>`;
     return;
   }
+  if (!contentList) return;
+  contentList.innerHTML = '';
 
-  contentList.classList.remove('hidden');
-  emptyState.classList.add('hidden');
+  let filtered = posts;
 
-  items.forEach(item => {
-    contentList.appendChild(createContentCard(item, currentTab));
-  });
-}
-
-// ============================================================
-//  Create content card
-// ============================================================
-function createContentCard(item, type) {
-  const card = document.createElement('div');
-  card.className = 'content-card';
-
-  if (type === 'posts') {
-    const initials = getInitials(item.author);
-    const timeAgo = formatRelativeTime(item.createdAt);
-    const catLabel = {
-      general: 'General',
-      question: 'Question',
-      'study-tip': 'Study Tip',
-      announcement: 'Announcement',
-    }[item.category] || item.category;
-
-    card.innerHTML = `
-      <div class="content-avatar">${initials}</div>
-      <div class="content-body" data-action="view">
-        <div class="content-header">
-          <span class="content-author">${escapeHtml(item.author)}</span>
-          <span class="content-category-pill cat-${item.category}">${catLabel}</span>
-          <span class="content-time">· ${timeAgo}</span>
-        </div>
-        <p class="content-preview">${escapeHtml(item.content)}</p>
-        <div class="content-meta-line">
-          <span>❤️ ${item.likes?.length || 0} likes</span>
-          <span>💬 ${item.comments?.length || 0} comments</span>
-        </div>
-      </div>
-      <div class="content-actions">
-        <button class="btn-delete-sm" data-action="delete">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="3 6 5 6 21 6"/>
-            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-          </svg>
-          Delete
-        </button>
-      </div>
-    `;
-  } else if (type === 'listings') {
-    const initials = getInitials(item.seller);
-    const timeAgo = formatRelativeTime(item.createdAt);
-    const catLabel = item.category.charAt(0).toUpperCase() + item.category.slice(1);
-
-    card.innerHTML = `
-      <div class="content-avatar" style="background: linear-gradient(135deg, #7C3AED, #6D28D9); box-shadow: 0 3px 10px rgba(124, 58, 237, 0.3);">${initials}</div>
-      <div class="content-body" data-action="view">
-        <div class="content-header">
-          <span class="content-author">${escapeHtml(item.seller)}</span>
-          <span class="content-category-pill cat-${item.category}">${catLabel}</span>
-          <span class="content-time">· ${timeAgo}</span>
-        </div>
-        <div class="content-title">${escapeHtml(item.title)} — R${item.price}</div>
-        <p class="content-preview">${escapeHtml(item.description || '')}</p>
-        <div class="content-meta-line">
-          <span>${item.sold ? '🔴 Sold' : '🟢 Available'}</span>
-          <span>📞 ${escapeHtml(item.contact || '')}</span>
-        </div>
-      </div>
-      <div class="content-actions">
-        <button class="btn-delete-sm" data-action="delete">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="3 6 5 6 21 6"/>
-            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-          </svg>
-          Delete
-        </button>
-      </div>
-    `;
-  } else {
-    // Study groups
-    const timeAgo = formatRelativeTime(item.createdAt);
-    const memberCount = item.members?.length || 0;
-    const maxMembers = item.maxMembers || '?';
-
-    card.innerHTML = `
-      <div class="content-avatar" style="background: linear-gradient(135deg, #16A34A, #15803D); box-shadow: 0 3px 10px rgba(22, 163, 74, 0.3);">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-          <circle cx="9" cy="7" r="4"/>
-        </svg>
-      </div>
-      <div class="content-body" data-action="view">
-        <div class="content-header">
-          <span class="content-author">${escapeHtml(item.name)}</span>
-          <span class="content-category-pill cat-general">${escapeHtml(item.module || 'No module')}</span>
-          <span class="content-time">· ${timeAgo}</span>
-        </div>
-        <p class="content-preview">${escapeHtml(item.description || '')}</p>
-        <div class="content-meta-line">
-          <span>👥 ${memberCount}/${maxMembers} members</span>
-          <span>📅 ${item.day || '—'} · ${item.time || '—'}</span>
-        </div>
-      </div>
-      <div class="content-actions">
-        <button class="btn-delete-sm" data-action="delete">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="3 6 5 6 21 6"/>
-            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-          </svg>
-          Delete
-        </button>
-      </div>
-    `;
+  if (searchTerm) {
+    const q = searchTerm.toLowerCase();
+    filtered = filtered.filter(p =>
+      (p.content || '').toLowerCase().includes(q) ||
+      (p.authorName || '').toLowerCase().includes(q)
+    );
   }
 
-  // Wire events
-  card.querySelector('[data-action="view"]').addEventListener('click', () => openDetail(item.id, type));
-  card.querySelector('[data-action="delete"]').addEventListener('click', () => deleteContent(item.id, type));
+  if (filtered.length === 0) {
+    if (emptyState) emptyState.classList.remove('hidden');
+    return;
+  }
+  if (emptyState) emptyState.classList.add('hidden');
+
+  filtered.forEach(p => contentList.appendChild(createCard(p)));
+}
+
+function createCard(post) {
+  const card = document.createElement('div');
+  card.className = 'content-card';
+  const initials = getInitials(post.authorName || 'User');
+  const isOfficial = (post.authorRole || '').toUpperCase() === 'STAFF' || (post.authorRole || '').toUpperCase() === 'ADMIN';
+  const catLabel = (post.category || 'GENERAL').replace('_', ' ');
+
+  card.innerHTML = `
+    <div class="content-avatar" style="${isOfficial ? 'background:linear-gradient(135deg,#7C3AED,#6D28D9);' : ''}">${initials}</div>
+    <div class="content-body" data-action="view">
+      <div class="content-header">
+        <span class="content-author">${escapeHtml(post.authorName || 'User')}</span>
+        <span class="content-category-pill cat-general">${catLabel}</span>
+        <span class="content-time">· ${formatRelativeTime(post.createdAt)}</span>
+      </div>
+      <p class="content-preview">${escapeHtml(post.content)}</p>
+      <div class="content-meta-line">
+        <span>❤️ ${post.likeCount || 0} likes</span>
+        <span>💬 ${post.commentCount || 0} comments</span>
+      </div>
+    </div>
+    <div class="content-actions">
+      <button class="btn-delete-sm" data-action="delete">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="3 6 5 6 21 6"/>
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+        </svg>
+        Delete
+      </button>
+    </div>
+  `;
+
+  card.querySelector('[data-action="view"]').addEventListener('click', () => openDetail(post));
+  card.querySelector('[data-action="delete"]').addEventListener('click', (e) => {
+    e.stopPropagation();
+    confirmDelete(post);
+  });
 
   return card;
 }
@@ -370,240 +166,123 @@ function createContentCard(item, type) {
 // ============================================================
 //  Detail modal
 // ============================================================
-function openDetail(id, type) {
-  const items = type === 'posts' ? loadPosts() :
-                type === 'listings' ? loadListings() :
-                loadGroups();
-
-  const item = items.find(i => i.id === id);
-  if (!item) return;
-
-  detailTarget = { id, type };
-
-  if (type === 'posts') {
-    detailTitle.textContent = 'Community Post';
-    const initials = getInitials(item.author);
-
-    detailBody.innerHTML = `
-      <div class="detail-header">
-        <div class="detail-avatar">${initials}</div>
-        <div>
-          <div class="detail-author">${escapeHtml(item.author)}</div>
-          <div class="detail-subtitle">${formatDateLong(item.createdAt)} · ${item.category}</div>
-        </div>
+function openDetail(post) {
+  if (!detailModal) return;
+  detailTitle.textContent = 'Community Post';
+  detailBody.innerHTML = `
+    <div class="detail-header">
+      <div class="detail-avatar">${getInitials(post.authorName || 'User')}</div>
+      <div>
+        <div class="detail-author">${escapeHtml(post.authorName || 'User')}</div>
+        <div class="detail-subtitle">${post.authorRole || 'STUDENT'} · ${formatRelativeTime(post.createdAt)}</div>
       </div>
-      <p class="detail-content">${escapeHtml(item.content)}</p>
-      <div class="detail-info-list">
-        <div class="detail-row"><strong>Likes:</strong> ${item.likes?.length || 0}</div>
-        <div class="detail-row"><strong>Comments:</strong> ${item.comments?.length || 0}</div>
-      </div>
-    `;
-  } else if (type === 'listings') {
-    detailTitle.textContent = 'Marketplace Listing';
-    const initials = getInitials(item.seller);
-
-    detailBody.innerHTML = `
-      <div class="detail-header">
-        <div class="detail-avatar" style="background: linear-gradient(135deg, #7C3AED, #6D28D9);">${initials}</div>
-        <div>
-          <div class="detail-author">${escapeHtml(item.seller)}</div>
-          <div class="detail-subtitle">${formatDateLong(item.createdAt)} · ${item.category}</div>
-        </div>
-      </div>
-      <div style="font-size: 17px; font-weight: 700; color: var(--ink); margin: 12px 0 8px;">${escapeHtml(item.title)}</div>
-      <div style="font-size: 20px; font-weight: 800; color: var(--tut-red); margin-bottom: 12px;">R${item.price}</div>
-      <p class="detail-content">${escapeHtml(item.description || '')}</p>
-      <div class="detail-info-list">
-        <div class="detail-row"><strong>Condition:</strong> ${item.condition || '—'}</div>
-        <div class="detail-row"><strong>Contact:</strong> ${escapeHtml(item.contact || '—')}</div>
-        <div class="detail-row"><strong>Status:</strong> ${item.sold ? 'Sold' : 'Available'}</div>
-      </div>
-    `;
-  } else {
-    detailTitle.textContent = 'Study Group';
-    const memberCount = item.members?.length || 0;
-
-    detailBody.innerHTML = `
-      <div class="detail-header">
-        <div class="detail-avatar" style="background: linear-gradient(135deg, #16A34A, #15803D);">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-            <circle cx="9" cy="7" r="4"/>
-          </svg>
-        </div>
-        <div>
-          <div class="detail-author">${escapeHtml(item.name)}</div>
-          <div class="detail-subtitle">${escapeHtml(item.module || '')} · ${formatDateLong(item.createdAt)}</div>
-        </div>
-      </div>
-      <p class="detail-content">${escapeHtml(item.description || '')}</p>
-      <div class="detail-info-list">
-        <div class="detail-row"><strong>Meeting:</strong> ${escapeHtml(item.day || '—')} at ${escapeHtml(item.time || '—')}</div>
-        <div class="detail-row"><strong>Venue:</strong> ${escapeHtml(item.venue || '—')}</div>
-        <div class="detail-row"><strong>Members:</strong> ${memberCount} / ${item.maxMembers || '?'}</div>
-        <div class="detail-row"><strong>Requires approval:</strong> ${item.requireApproval ? 'Yes' : 'No'}</div>
-      </div>
-    `;
-  }
-
-  detailActions.innerHTML = `
-    <button class="btn-ghost-dark" id="closeDetailBtn">Close</button>
-    <button class="btn-danger" id="deleteFromDetailBtn">Delete</button>
+    </div>
+    <p class="detail-content" style="white-space:pre-wrap;">${escapeHtml(post.content)}</p>
+    <div class="detail-info-list">
+      <div class="detail-row"><strong>Category:</strong> ${(post.category || 'GENERAL').replace('_',' ')}</div>
+      <div class="detail-row"><strong>Likes:</strong> ${post.likeCount || 0}</div>
+      <div class="detail-row"><strong>Comments:</strong> ${post.commentCount || 0}</div>
+    </div>
   `;
-
-  document.getElementById('closeDetailBtn').addEventListener('click', closeDetailModal);
-  document.getElementById('deleteFromDetailBtn').addEventListener('click', () => {
-    closeDetailModal();
-    deleteContent(id, type);
+  detailActions.innerHTML = `<button class="btn-danger" id="delFromDetail">Delete Post</button>`;
+  document.getElementById('delFromDetail').addEventListener('click', () => {
+    detailModal.classList.add('hidden');
+    confirmDelete(post);
   });
-
   detailModal.classList.remove('hidden');
 }
 
-function closeDetailModal() {
-  detailModal.classList.add('hidden');
-  detailTarget = null;
-}
-
-closeDetail.addEventListener('click', closeDetailModal);
-detailModal.addEventListener('click', (e) => {
-  if (e.target === detailModal) closeDetailModal();
+if (closeDetail) closeDetail.addEventListener('click', () => detailModal.classList.add('hidden'));
+if (detailModal) detailModal.addEventListener('click', (e) => {
+  if (e.target === detailModal) detailModal.classList.add('hidden');
 });
 
 // ============================================================
-//  Delete content
+//  Delete
 // ============================================================
-async function deleteContent(id, type) {
-  const label = type === 'posts' ? 'post' :
-                type === 'listings' ? 'listing' :
-                'study group';
+function confirmDelete(post) {
+  pendingDelete = post;
+  if (confirmTitle) confirmTitle.textContent = 'Delete Post';
+  if (confirmMessage) confirmMessage.innerHTML = `Delete <strong>${escapeHtml(post.authorName || 'this')}'s</strong> post? This cannot be undone.`;
+  if (confirmModal) confirmModal.classList.remove('hidden');
+}
 
-  const confirmed = await showConfirm({
-    title: `Delete ${label.charAt(0).toUpperCase() + label.slice(1)}?`,
-    message: `This will permanently remove the ${label} from the platform. It will disappear from all student views. This cannot be undone.`,
-    confirmText: 'Delete',
+if (cancelConfirm) cancelConfirm.addEventListener('click', () => confirmModal.classList.add('hidden'));
+if (closeConfirm) closeConfirm.addEventListener('click', () => confirmModal.classList.add('hidden'));
+if (confirmModal) confirmModal.addEventListener('click', (e) => {
+  if (e.target === confirmModal) confirmModal.classList.add('hidden');
+});
+
+if (confirmBtn) {
+  confirmBtn.addEventListener('click', async () => {
+    if (!pendingDelete) return;
+    try {
+      const res = await fetch(`${API}/community/posts/${pendingDelete.id}`, {
+        method: 'DELETE',
+        headers: authHeaders()
+      });
+      if (!res.ok) throw new Error('Delete failed');
+      confirmModal.classList.add('hidden');
+      pendingDelete = null;
+      await loadPosts();
+    } catch (err) {
+      alert('Error: ' + err.message);
+    }
   });
-
-  if (!confirmed) return;
-
-  let item;
-
-  if (type === 'posts') {
-    const posts = loadPosts();
-    item = posts.find(p => p.id === id);
-    savePosts(posts.filter(p => p.id !== id));
-  } else if (type === 'listings') {
-    const listings = loadListings();
-    item = listings.find(l => l.id === id);
-    saveListings(listings.filter(l => l.id !== id));
-  } else {
-    const groups = loadGroups();
-    item = groups.find(g => g.id === id);
-    saveGroups(groups.filter(g => g.id !== id));
-  }
-
-  if (item) {
-    const desc = type === 'posts'
-      ? `deleted a community post by ${item.author}`
-      : type === 'listings'
-      ? `deleted a marketplace listing "${item.title}" by ${item.seller}`
-      : `deleted the study group "${item.name}"`;
-    logActivity('delete', desc);
-  }
-
-  render();
 }
 
 // ============================================================
-//  Tab switching
+//  Tabs + filters
 // ============================================================
-contentTabs.forEach(tab => {
+tabs.forEach(tab => {
   tab.addEventListener('click', () => {
-    contentTabs.forEach(t => t.classList.remove('active'));
+    tabs.forEach(t => t.classList.remove('active'));
     tab.classList.add('active');
     currentTab = tab.dataset.tab;
-    searchTerm = '';
-    searchInput.value = '';
-    updateCategoryFilter();
     render();
   });
 });
 
-// ============================================================
-//  Filters + search
-// ============================================================
-categoryFilter.addEventListener('change', () => {
-  categoryValue = categoryFilter.value;
-  render();
-});
-
-let searchTimeout;
-searchInput.addEventListener('input', () => {
-  clearTimeout(searchTimeout);
-  searchTimeout = setTimeout(() => {
-    searchTerm = searchInput.value.trim();
-    render();
-  }, 200);
-});
-
-// ============================================================
-//  Escape key
-// ============================================================
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !detailModal.classList.contains('hidden')) {
-    closeDetailModal();
-  }
-});
+if (searchInput) {
+  let t;
+  searchInput.addEventListener('input', () => {
+    clearTimeout(t);
+    t = setTimeout(() => {
+      searchTerm = searchInput.value.trim();
+      render();
+    }, 200);
+  });
+}
 
 // ============================================================
 //  Helpers
 // ============================================================
 function escapeHtml(str) {
   if (!str) return '';
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
+  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
 }
 
 function getInitials(name) {
   if (!name) return '?';
-  return name
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map(w => w[0])
-    .join('')
-    .toUpperCase();
+  return name.split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
 }
 
 function formatRelativeTime(iso) {
-  const now = Date.now();
-  const then = new Date(iso).getTime();
-  const diffMs = now - then;
-  const diffMin = Math.floor(diffMs / (1000 * 60));
-  const diffHr = Math.floor(diffMs / (1000 * 60 * 60));
-  const diffDay = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-
-  if (diffMin < 1) return 'just now';
-  if (diffMin < 60) return `${diffMin}m ago`;
-  if (diffHr < 24) return `${diffHr}h ago`;
-  if (diffDay === 1) return 'yesterday';
-  if (diffDay < 7) return `${diffDay}d ago`;
-  if (diffDay < 30) return `${Math.floor(diffDay / 7)}w ago`;
+  if (!iso) return '';
+  const diffMs = Date.now() - new Date(iso).getTime();
+  const m = Math.floor(diffMs / 60000);
+  const h = Math.floor(diffMs / 3600000);
+  const d = Math.floor(diffMs / 86400000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m}m ago`;
+  if (h < 24) return `${h}h ago`;
+  if (d === 1) return 'yesterday';
+  if (d < 7) return `${d}d ago`;
   return new Date(iso).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' });
-}
-
-function formatDateLong(iso) {
-  return new Date(iso).toLocaleDateString('en-ZA', {
-    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
-  });
 }
 
 // ============================================================
 //  Init
 // ============================================================
-updateCategoryFilter();
-render();
+loadPosts();
