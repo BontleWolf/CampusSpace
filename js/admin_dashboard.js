@@ -1,20 +1,32 @@
 // ============================================================
-//  Admin Dashboard — stats, pending queue, activity feed
+//  Admin Dashboard — real backend
 // ============================================================
 
+const API = 'http://localhost:8080/api';
+
+function authHeaders() {
+  const token = localStorage.getItem('token');
+  return {
+    'Content-Type': 'application/json',
+    ...(token && { 'Authorization': `Bearer ${token}` })
+  };
+}
+
+function $(id) { return document.getElementById(id); }
+
 // ---------- Element refs ----------
-const sidebar = document.getElementById('sidebar');
-const main = document.getElementById('main');
-const toggleBtn = document.getElementById('sidebarToggle');
-const pendingBadge = document.getElementById('pendingBadge');
-const pendingUsersCount = document.getElementById('pendingUsersCount');
-const totalUsersCount = document.getElementById('totalUsersCount');
-const totalPostsCount = document.getElementById('totalPostsCount');
-const totalEventsCount = document.getElementById('totalEventsCount');
-const pendingAlertCard = document.getElementById('pendingAlertCard');
-const alertTitle = document.getElementById('alertTitle');
-const alertMessage = document.getElementById('alertMessage');
-const activityList = document.getElementById('activityList');
+const sidebar = $('sidebar');
+const main = $('main');
+const toggleBtn = $('sidebarToggle');
+const pendingBadge = $('pendingBadge');
+const pendingUsersCount = $('pendingUsersCount');
+const totalUsersCount = $('totalUsersCount');
+const totalPostsCount = $('totalPostsCount');
+const totalEventsCount = $('totalEventsCount');
+const pendingAlertCard = $('pendingAlertCard');
+const alertTitle = $('alertTitle');
+const alertMessage = $('alertMessage');
+const activityList = $('activityList');
 
 // ---------- Sidebar ----------
 const savedState = localStorage.getItem('sidebarCollapsed');
@@ -35,201 +47,155 @@ if (window.innerWidth < 900) {
 }
 
 // ============================================================
-//  Data loaders
+//  Auth guard — if no token, bounce to login
 // ============================================================
-function loadPendingUsers() {
-  try {
-    const raw = localStorage.getItem('campusUsers') || '[]';
-    const users = JSON.parse(raw);
-    return users.filter(u => u.status === 'PENDING');
-  } catch {
-    return [];
+function redirectIfUnauthorized(res) {
+  if (res.status === 401 || res.status === 403) {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    window.location.href = 'login.html';
+    return true;
   }
-}
-
-function loadAllUsers() {
-  try {
-    const raw = localStorage.getItem('campusUsers') || '[]';
-    return JSON.parse(raw);
-  } catch {
-    return [];
-  }
-}
-
-function loadPosts() {
-  try {
-    const raw = localStorage.getItem('campusPosts') || '[]';
-    return JSON.parse(raw);
-  } catch {
-    return [];
-  }
-}
-
-function loadEvents() {
-  try {
-    const raw = localStorage.getItem('campusEvents') || '[]';
-    return JSON.parse(raw);
-  } catch {
-    return [];
-  }
-}
-
-function loadActivityLog() {
-  try {
-    const raw = localStorage.getItem('campusAuditLog') || '[]';
-    return JSON.parse(raw);
-  } catch {
-    return [];
-  }
+  return false;
 }
 
 // ============================================================
-//  Render stats
+//  Load stats from real endpoints
 // ============================================================
-function renderStats() {
-  const pendingUsers = loadPendingUsers();
-  const allUsers = loadAllUsers();
-  const allPosts = loadPosts();
-  const allEvents = loadEvents();
+async function loadStats() {
+  // Pending users
+  try {
+    const res = await fetch(`${API}/admin/pending`, { headers: authHeaders() });
+    if (redirectIfUnauthorized(res)) return;
+    if (res.ok) {
+      const pending = await res.json();
+      const count = Array.isArray(pending) ? pending.length : 0;
 
-  pendingUsersCount.textContent = pendingUsers.length;
-  totalUsersCount.textContent = allUsers.filter(u => u.status === 'APPROVED').length;
-  totalPostsCount.textContent = allPosts.length;
-  totalEventsCount.textContent = allEvents.length;
+      if (pendingUsersCount) pendingUsersCount.textContent = count;
+      if (pendingBadge) {
+        pendingBadge.textContent = count;
+        pendingBadge.setAttribute('data-count', count);
+      }
 
-  pendingBadge.textContent = pendingUsers.length;
-  pendingBadge.setAttribute('data-count', pendingUsers.length);
+      if (count > 0) {
+        pendingAlertCard.classList.remove('hidden');
+        alertTitle.textContent = `${count} account${count === 1 ? '' : 's'} awaiting approval`;
+        alertMessage.textContent = 'New signups are waiting for review. Approve or reject them to grant or deny access.';
+      } else {
+        pendingAlertCard.classList.add('hidden');
+      }
+    }
+  } catch (err) {
+    console.error('Pending users:', err);
+  }
 
-  if (pendingUsers.length > 0) {
-    pendingAlertCard.classList.remove('hidden');
-    alertTitle.textContent = `${pendingUsers.length} account${pendingUsers.length === 1 ? '' : 's'} awaiting approval`;
-    alertMessage.textContent = 'New signups are waiting for review. Approve or reject them to grant or deny access.';
-  } else {
-    pendingAlertCard.classList.add('hidden');
+  // Total users
+  try {
+    const res = await fetch(`${API}/admin/users`, { headers: authHeaders() });
+    if (res.ok) {
+      const all = await res.json();
+      const approved = Array.isArray(all)
+        ? all.filter(u => (u.status || '').toUpperCase() === 'APPROVED').length
+        : 0;
+      if (totalUsersCount) totalUsersCount.textContent = approved;
+    }
+  } catch (err) {
+    console.error('Total users:', err);
+  }
+
+  // Community posts
+  try {
+    const res = await fetch(`${API}/community/posts`, { headers: authHeaders() });
+    if (res.ok) {
+      const posts = await res.json();
+      if (totalPostsCount) totalPostsCount.textContent = Array.isArray(posts) ? posts.length : 0;
+    }
+  } catch (err) {
+    console.error('Posts:', err);
+  }
+
+  // Events
+  try {
+    const res = await fetch(`${API}/events`, { headers: authHeaders() });
+    if (res.ok) {
+      const events = await res.json();
+      if (totalEventsCount) totalEventsCount.textContent = Array.isArray(events) ? events.length : 0;
+    }
+  } catch (err) {
+    console.error('Events:', err);
   }
 }
 
 // ============================================================
-//  Render activity feed
+//  Recent activity from audit API
 // ============================================================
-function renderActivity() {
-  activityList.innerHTML = '';
+async function loadActivity() {
+  if (!activityList) return;
 
-  const log = loadActivityLog();
+  try {
+    const res = await fetch(`${API}/admin/audit-logs?page=0&size=6`, { headers: authHeaders() });
+    if (redirectIfUnauthorized(res)) return;
+    if (!res.ok) throw new Error('Failed to load activity');
 
-  if (log.length === 0) {
-    activityList.innerHTML = '<p class="empty-hint">No recent activity yet. Admin actions will appear here.</p>';
-    return;
-  }
+    const data = await res.json();
+    const logs = data.content || [];
 
-  // Show latest 6
-  const recent = log.slice(-6).reverse();
+    activityList.innerHTML = '';
 
-  recent.forEach(entry => {
-    const item = document.createElement('div');
-    item.className = 'activity-item';
+    if (logs.length === 0) {
+      activityList.innerHTML = '<p class="empty-hint">No recent activity yet. Admin actions will appear here.</p>';
+      return;
+    }
 
-    item.innerHTML = `
-      <span class="activity-dot dot-${entry.actionType || 'create'}"></span>
-      <div class="activity-body">
-        <div class="activity-text">
-          <strong>${escapeHtml(entry.adminName || 'Admin')}</strong>
-          ${escapeHtml(entry.description || 'performed an action')}
+    logs.forEach(entry => {
+      const item = document.createElement('div');
+      item.className = 'activity-item';
+
+      const actionType = deriveActionType(entry.action);
+
+      item.innerHTML = `
+        <span class="activity-dot dot-${actionType}"></span>
+        <div class="activity-body">
+          <div class="activity-text">
+            <strong>${escapeHtml(entry.actorName || 'Admin')}</strong>
+            ${escapeHtml(entry.description || 'performed an action')}
+          </div>
+          <div class="activity-time">${formatRelativeTime(entry.createdAt)}</div>
         </div>
-        <div class="activity-time">${formatRelativeTime(entry.timestamp)}</div>
-      </div>
-    `;
-
-    activityList.appendChild(item);
-  });
-}
-
-// ============================================================
-//  Seed mock data on first load (for demo)
-// ============================================================
-function seedMockDataIfEmpty() {
-  // Seed mock users if none exist
-  if (!localStorage.getItem('campusUsers')) {
-    const now = Date.now();
-    const hoursAgo = (h) => new Date(now - h * 60 * 60 * 1000).toISOString();
-    const daysAgo = (d) => new Date(now - d * 24 * 60 * 60 * 1000).toISOString();
-
-    const mockUsers = [
-      { id: 'u1', firstName: 'Thabo', lastName: 'Mokoena', email: 'thabo.m@tut4life.ac.za', role: 'STUDENT', status: 'PENDING', studentNumber: '221234567', course: 'Diploma in IT', faculty: 'Faculty of ICT', campus: 'Pretoria', createdAt: hoursAgo(2) },
-      { id: 'u2', firstName: 'Lerato', lastName: 'Dlamini', email: 'lerato.d@tut4life.ac.za', role: 'STUDENT', status: 'PENDING', studentNumber: '221234568', course: 'Diploma in IT', faculty: 'Faculty of ICT', campus: 'Pretoria', createdAt: hoursAgo(6) },
-      { id: 'u3', firstName: 'Sipho', lastName: 'Nkosi', email: 'sipho.n@tut4life.ac.za', role: 'STUDENT', status: 'PENDING', studentNumber: '221234569', course: 'BSc Computer Science', faculty: 'Faculty of ICT', campus: 'Pretoria', createdAt: hoursAgo(12) },
-      { id: 'u4', firstName: 'Dr. Naledi', lastName: 'Dlamini', email: 'naledi.dlamini@tut.ac.za', role: 'LECTURER', status: 'PENDING', staffNumber: 'STF556677', department: 'Mathematics', faculty: 'Faculty of Science', createdAt: daysAgo(1) },
-      { id: 'u5', firstName: 'Karabo', lastName: 'Ndlovu', email: 'karabo.n@tut4life.ac.za', role: 'STUDENT', status: 'PENDING', studentNumber: '221234571', course: 'Diploma in IT', faculty: 'Faculty of ICT', campus: 'Soshanguve North', createdAt: daysAgo(1) },
-      { id: 'u6', firstName: 'Mr. Sipho', lastName: 'Sithole', email: 'sipho.sithole@tut.ac.za', role: 'STAFF', status: 'PENDING', staffNumber: 'STF998877', department: 'ICT Faculty Office', faculty: 'Faculty of ICT', createdAt: daysAgo(2) },
-      { id: 'u7', firstName: 'Naledi', lastName: 'Mthembu', email: 'naledi.m@tut4life.ac.za', role: 'STUDENT', status: 'REJECTED', studentNumber: '221234570', course: 'Diploma in IT', faculty: 'Faculty of ICT', campus: 'Pretoria', createdAt: daysAgo(3), rejectedAt: daysAgo(2), rejectionReason: 'Invalid student number' },
-      { id: 'u8', firstName: 'Zinhle', lastName: 'Khumalo', email: 'zinhle.k@tut4life.ac.za', role: 'STUDENT', status: 'APPROVED', studentNumber: '221234572', course: 'Diploma in IT', faculty: 'Faculty of ICT', campus: 'Pretoria', createdAt: daysAgo(10), approvedAt: daysAgo(9) },
-    ];
-
-    localStorage.setItem('campusUsers', JSON.stringify(mockUsers));
-  }
-
-  // Seed mock audit log
-  if (!localStorage.getItem('campusAuditLog')) {
-    const now = Date.now();
-    const hoursAgo = (h) => new Date(now - h * 60 * 60 * 1000).toISOString();
-    const daysAgo = (d) => new Date(now - d * 24 * 60 * 60 * 1000).toISOString();
-
-    const mockLog = [
-      {
-        id: 'a1',
-        adminName: 'Super Admin',
-        actionType: 'approve',
-        description: 'approved the account for Zinhle Khumalo',
-        timestamp: daysAgo(9),
-      },
-      {
-        id: 'a2',
-        adminName: 'Super Admin',
-        actionType: 'reject',
-        description: 'rejected the account for Naledi Mthembu (Invalid student number)',
-        timestamp: daysAgo(2),
-      },
-      {
-        id: 'a3',
-        adminName: 'Super Admin',
-        actionType: 'create',
-        description: 'published a new announcement "Exam timetable released"',
-        timestamp: hoursAgo(3),
-      },
-      {
-        id: 'a4',
-        adminName: 'Super Admin',
-        actionType: 'edit',
-        description: 'updated Building 5 details in the directory',
-        timestamp: hoursAgo(6),
-      },
-    ];
-
-    localStorage.setItem('campusAuditLog', JSON.stringify(mockLog));
+      `;
+      activityList.appendChild(item);
+    });
+  } catch (err) {
+    console.error(err);
+    activityList.innerHTML = `<p class="empty-hint">Could not load activity: ${escapeHtml(err.message)}</p>`;
   }
 }
 
 // ============================================================
 //  Helpers
 // ============================================================
+function deriveActionType(action) {
+  const a = (action || '').toUpperCase();
+  if (a.includes('APPROV')) return 'approve';
+  if (a.includes('REJECT')) return 'reject';
+  if (a.includes('DELETE')) return 'delete';
+  if (a.includes('CREATE')) return 'create';
+  return 'edit';
+}
+
 function escapeHtml(str) {
   if (!str) return '';
   return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
 }
 
 function formatRelativeTime(iso) {
-  const now = Date.now();
-  const then = new Date(iso).getTime();
-  const diffMs = now - then;
-  const diffMin = Math.floor(diffMs / (1000 * 60));
-  const diffHr = Math.floor(diffMs / (1000 * 60 * 60));
-  const diffDay = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-
+  if (!iso) return '';
+  const diffMs = Date.now() - new Date(iso).getTime();
+  const diffMin = Math.floor(diffMs / 60000);
+  const diffHr = Math.floor(diffMs / 3600000);
+  const diffDay = Math.floor(diffMs / 86400000);
   if (diffMin < 1) return 'just now';
   if (diffMin < 60) return `${diffMin}m ago`;
   if (diffHr < 24) return `${diffHr}h ago`;
@@ -240,8 +206,50 @@ function formatRelativeTime(iso) {
 }
 
 // ============================================================
+//  Welcome header — real date + logged-in admin's role
+// ============================================================
+async function loadWelcome() {
+  // 1. Date — today, from the browser clock
+  const dateEl = $('welcomeDate');
+  if (dateEl) {
+    dateEl.textContent = new Date().toLocaleDateString('en-ZA', {
+      weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+    });
+  }
+
+  // 2. Role — from /api/auth/me
+  try {
+    const res = await fetch(`${API}/auth/me`, { headers: authHeaders() });
+    if (redirectIfUnauthorized(res)) return;
+    if (!res.ok) return;
+
+    const user = await res.json();
+    const role = (user.role || '').toUpperCase();
+
+    const roleLabel = {
+      SUPER_ADMIN: 'Super Admin',
+      ADMIN: 'Admin',
+      FACULTY_ADMIN: 'Faculty Admin',
+    }[role] || 'Admin';
+
+    const accessLabel = {
+      SUPER_ADMIN: 'Full system access',
+      ADMIN: 'Full system access',
+      FACULTY_ADMIN: 'Faculty access',
+    }[role] || '';
+
+    const roleEl = $('welcomeRole');
+    const accessEl = $('welcomeAccess');
+    if (roleEl) roleEl.textContent = roleLabel;
+    if (accessEl) accessEl.textContent = accessLabel;
+  } catch (err) {
+    console.error('Welcome:', err);
+  }
+} 
+
+// ============================================================
 //  Init
 // ============================================================
-seedMockDataIfEmpty();
-renderStats();
-renderActivity();
+loadWelcome();
+loadStats();
+loadActivity();

@@ -130,10 +130,14 @@
   <!-- Main -->
   <main id="main" class="main">
 
-    <section class="welcome">
-      <h1>Admin Dashboard 👋</h1>
-      <p class="welcome-sub">Monday, 2 November 2026 · <span class="accent">Super Admin</span> · Full system access</p>
-    </section>
+<section class="welcome">
+  <h1 id="welcomeHeading">Admin Dashboard</h1>
+  <p class="welcome-sub">
+    <span id="welcomeDate">—</span>
+    · <span class="accent" id="welcomeRole">—</span>
+    · <span id="welcomeAccess">—</span>
+  </p>
+</section>
 
     <!-- Stats row -->
     <section class="admin-stats">
@@ -225,37 +229,7 @@
         </div>
       </div>
 
-      <!-- System Health -->
-      <div class="card">
-        <div class="card-header">
-          <span class="card-label">System Health</span>
-        </div>
-        <div class="health-list">
-          <div class="health-row">
-            <span class="health-dot dot-ok"></span>
-            <span class="health-label">Database</span>
-            <span class="health-status">Healthy</span>
-          </div>
-          <div class="health-row">
-            <span class="health-dot dot-ok"></span>
-            <span class="health-label">Authentication</span>
-            <span class="health-status">Online</span>
-          </div>
-          <div class="health-row">
-            <span class="health-dot dot-ok"></span>
-            <span class="health-label">Storage</span>
-            <span class="health-status">72% free</span>
-          </div>
-          <div class="health-row">
-            <span class="health-dot dot-ok"></span>
-            <span class="health-label">Uptime</span>
-            <span class="health-status">14 days</span>
-          </div>
-        </div>
-        <div class="health-footer">
-          <span>Last backup: 6 hours ago</span>
-        </div>
-      </div>
+      
 
     </section>
 

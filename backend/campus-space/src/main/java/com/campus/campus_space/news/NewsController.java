@@ -7,15 +7,18 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import com.campus.campus_space.audit.AuditService;
 
 @RestController
 @RequestMapping("/api/news")
 public class NewsController {
 
     private final NewsPostRepository newsRepository;
+    private final AuditService auditService;
 
-    public NewsController(NewsPostRepository newsRepository) {
+    public NewsController(NewsPostRepository newsRepository, AuditService auditService) {
         this.newsRepository = newsRepository;
+        this.auditService = auditService;
     }
 
     // List all news (pinned first, then newest)
@@ -47,6 +50,12 @@ public class NewsController {
         if (post.getPinned() == null) post.setPinned(false);
 
         NewsPost saved = newsRepository.save(post);
+
+        auditService.log(
+            "NEWS_CREATED", "NEWS", saved.getId(),
+            "Published news \"" + saved.getTitle() + "\""
+        );
+
         return ResponseEntity.ok(saved);
     }
 
@@ -73,6 +82,12 @@ public class NewsController {
         if (updated.getPinned() != null) post.setPinned(updated.getPinned());
 
         NewsPost saved = newsRepository.save(post);
+
+        auditService.log(
+            "NEWS_UPDATED", "NEWS", saved.getId(),
+            "Updated news \"" + saved.getTitle() + "\""
+        );
+
         return ResponseEntity.ok(saved);
     }
 
@@ -93,6 +108,12 @@ public class NewsController {
 
         post.setPinned(!Boolean.TRUE.equals(post.getPinned()));
         NewsPost saved = newsRepository.save(post);
+
+        auditService.log(
+            "NEWS_PINNED", "NEWS", saved.getId(),
+            "Pinned news \"" + saved.getTitle() + "\""
+        );
+
         return ResponseEntity.ok(Map.of(
                 "message", "Pin toggled",
                 "pinned", saved.getPinned()
@@ -114,7 +135,14 @@ public class NewsController {
             return ResponseEntity.status(403).body(Map.of("message", "Only the author or an admin can delete"));
         }
 
+        String title = post.getTitle();
         newsRepository.deleteById(id);
+
+        auditService.log(
+            "NEWS_DELETED", "NEWS", id,
+            "Deleted news \"" + title + "\""
+        );
+
         return ResponseEntity.ok(Map.of("message", "News deleted"));
     }
 }

@@ -1,5 +1,6 @@
 package com.campus.campus_space.admin;
 
+import com.campus.campus_space.audit.AuditService;
 import com.campus.campus_space.user.Status;
 import com.campus.campus_space.user.User;
 import com.campus.campus_space.user.UserRepository;
@@ -16,9 +17,11 @@ import java.util.Optional;
 public class AdminController {
 
     private final UserRepository userRepository;
+    private final AuditService auditService;
 
-    public AdminController(UserRepository userRepository) {
+    public AdminController(UserRepository userRepository, AuditService auditService) {
         this.userRepository = userRepository;
+        this.auditService = auditService;
     }
 
     // List all pending users
@@ -31,7 +34,7 @@ public class AdminController {
         return ResponseEntity.ok(pending);
     }
 
-    // List all users (for the Users page later)
+    // List all users
     @GetMapping("/users")
     public ResponseEntity<List<User>> getAllUsers() {
         return ResponseEntity.ok(userRepository.findAll());
@@ -49,6 +52,11 @@ public class AdminController {
         user.setStatus(Status.APPROVED);
         user.setApprovedAt(LocalDateTime.now());
         userRepository.save(user);
+
+        auditService.log(
+            "USER_APPROVED", "USER", user.getId(),
+            "Approved account for " + user.getEmail()
+        );
 
         return ResponseEntity.ok(Map.of(
                 "message", "User approved",
@@ -72,6 +80,11 @@ public class AdminController {
 
         String reason = body != null ? body.getOrDefault("reason", "No reason provided") : "No reason provided";
 
+        auditService.log(
+            "USER_REJECTED", "USER", user.getId(),
+            "Rejected account for " + user.getEmail() + " — reason: " + reason
+        );
+
         return ResponseEntity.ok(Map.of(
                 "message", "User rejected",
                 "reason", reason,
@@ -79,7 +92,7 @@ public class AdminController {
         ));
     }
 
-        // Suspend a user
+    // Suspend a user
     @PostMapping("/suspend/{id}")
     public ResponseEntity<?> suspendUser(@PathVariable Long id,
                                           @RequestBody(required = false) Map<String, String> body) {
@@ -99,6 +112,11 @@ public class AdminController {
 
         String reason = body != null ? body.getOrDefault("reason", "Suspended by admin") : "Suspended by admin";
 
+        auditService.log(
+            "USER_SUSPENDED", "USER", user.getId(),
+            "Suspended account " + user.getEmail() + " — reason: " + reason
+        );
+
         return ResponseEntity.ok(Map.of(
                 "message", "User suspended",
                 "reason", reason,
@@ -117,6 +135,11 @@ public class AdminController {
         User user = opt.get();
         user.setStatus(Status.APPROVED);
         userRepository.save(user);
+
+        auditService.log(
+            "USER_UNSUSPENDED", "USER", user.getId(),
+            "Reactivated account " + user.getEmail()
+        );
 
         return ResponseEntity.ok(Map.of(
                 "message", "User reactivated",
@@ -146,8 +169,14 @@ public class AdminController {
         }
 
         User user = opt.get();
+        String oldRole = user.getRole() != null ? user.getRole().name() : "UNKNOWN";
         user.setRole(newRole);
         userRepository.save(user);
+
+        auditService.log(
+            "USER_ROLE_UPDATED", "USER", user.getId(),
+            "Changed role for " + user.getEmail() + ": " + oldRole + " → " + newRole.name()
+        );
 
         return ResponseEntity.ok(Map.of(
                 "message", "Role updated",
@@ -170,7 +199,13 @@ public class AdminController {
             return ResponseEntity.badRequest().body(Map.of("message", "Cannot delete an admin account"));
         }
 
+        String email = user.getEmail();
         userRepository.deleteById(id);
+
+        auditService.log(
+            "USER_DELETED", "USER", id,
+            "Deleted account " + email
+        );
 
         return ResponseEntity.ok(Map.of(
                 "message", "User deleted",

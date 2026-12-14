@@ -1,5 +1,5 @@
 // ============================================================
-//  Admin Content Moderation — posts (listings/groups later)
+//  Admin Content Moderation — posts + listings
 // ============================================================
 
 const API = 'http://localhost:8080/api';
@@ -22,7 +22,6 @@ const logoutBtn = $('logoutBtn');
 const contentList = $('contentList') || $('postsList') || $('contentGrid');
 const emptyState = $('emptyState');
 const searchInput = $('searchInput');
-const categoryFilter = $('categoryFilter');
 const tabs = document.querySelectorAll('.content-tab');
 
 const detailModal = $('detailModal');
@@ -40,9 +39,11 @@ const closeConfirm = $('closeConfirm');
 
 // ---------- State ----------
 let posts = [];
+let listings = [];
 let currentTab = 'posts';
 let searchTerm = '';
 let pendingDelete = null;
+let groups = [];
 
 // ---------- Sidebar ----------
 const savedState = localStorage.getItem('sidebarCollapsed');
@@ -72,57 +73,93 @@ if (logoutBtn) {
 }
 
 // ============================================================
-//  Load posts
+//  Load — posts + listings
 // ============================================================
-async function loadPosts() {
+async function loadAll() {
   try {
-    const res = await fetch(`${API}/community/posts`, { headers: authHeaders() });
-    if (res.status === 401 || res.status === 403) {
+    const postsRes = await fetch(`${API}/community/posts`, { headers: authHeaders() });
+    if (postsRes.status === 401 || postsRes.status === 403) {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
       window.location.href = 'login.html';
       return;
     }
-    if (!res.ok) throw new Error('Failed to load');
-    posts = await res.json();
+    if (postsRes.ok) posts = await postsRes.json();
+
+    const listingsRes = await fetch(`${API}/marketplace/listings`, { headers: authHeaders() });
+    if (listingsRes.ok) listings = await listingsRes.json();
+
+    const groupsRes = await fetch(`${API}/study-groups`, { headers: authHeaders() });
+    if (groupsRes.ok) groups = await groupsRes.json();
+
     render();
   } catch (err) {
     console.error(err);
     if (contentList) contentList.innerHTML = `<p style="color:#dc2626;padding:20px;">Cannot reach server: ${err.message}</p>`;
   }
 }
-
 // ============================================================
 //  Render
 // ============================================================
 function render() {
-  if (currentTab !== 'posts') {
-    if (contentList) contentList.innerHTML = `<p style="padding:20px;color:var(--ink-dim);">Listings and Study Groups moderation coming soon.</p>`;
-    return;
-  }
   if (!contentList) return;
   contentList.innerHTML = '';
 
-  let filtered = posts;
-
+  if (currentTab === 'posts') {
+    let filtered = posts;
+    if (searchTerm) {
+      const q = searchTerm.toLowerCase();
+      filtered = filtered.filter(p =>
+        (p.content || '').toLowerCase().includes(q) ||
+        (p.authorName || '').toLowerCase().includes(q)
+      );
+    }
+    if (filtered.length === 0) {
+      if (emptyState) emptyState.classList.remove('hidden');
+      return;
+    }
+    if (emptyState) emptyState.classList.add('hidden');
+    filtered.forEach(p => contentList.appendChild(createPostCard(p)));
+  } else if (currentTab === 'listings') {
+    let filtered = listings;
+    if (searchTerm) {
+      const q = searchTerm.toLowerCase();
+      filtered = filtered.filter(l =>
+        (l.title || '').toLowerCase().includes(q) ||
+        (l.sellerName || '').toLowerCase().includes(q)
+      );
+    }
+    if (filtered.length === 0) {
+      if (emptyState) emptyState.classList.remove('hidden');
+      return;
+    }
+    if (emptyState) emptyState.classList.add('hidden');
+    filtered.forEach(l => contentList.appendChild(createListingCard(l)));
+  } else if (currentTab === 'groups') {
+  let filtered = groups;
   if (searchTerm) {
     const q = searchTerm.toLowerCase();
-    filtered = filtered.filter(p =>
-      (p.content || '').toLowerCase().includes(q) ||
-      (p.authorName || '').toLowerCase().includes(q)
+    filtered = filtered.filter(g =>
+      (g.name || '').toLowerCase().includes(q) ||
+      (g.moduleCode || '').toLowerCase().includes(q)
     );
   }
-
   if (filtered.length === 0) {
     if (emptyState) emptyState.classList.remove('hidden');
     return;
   }
   if (emptyState) emptyState.classList.add('hidden');
-
-  filtered.forEach(p => contentList.appendChild(createCard(p)));
+  filtered.forEach(g => contentList.appendChild(createGroupCard(g)));
+} else {
+  contentList.innerHTML = `<p style="padding:20px;color:var(--ink-dim);">Nothing to show.</p>`;
+}
 }
 
-function createCard(post) {
+
+// ============================================================
+//  Post card
+// ============================================================
+function createPostCard(post) {
   const card = document.createElement('div');
   card.className = 'content-card';
   const initials = getInitials(post.authorName || 'User');
@@ -164,7 +201,111 @@ function createCard(post) {
 }
 
 // ============================================================
-//  Detail modal
+//  Listing card
+// ============================================================
+function createListingCard(listing) {
+  const card = document.createElement('div');
+  card.className = 'content-card';
+  const initials = getInitials(listing.sellerName || 'Seller');
+
+  card.innerHTML = `
+    <div class="content-avatar" style="background:linear-gradient(135deg,#7C3AED,#6D28D9);">${initials}</div>
+    <div class="content-body">
+      <div class="content-header">
+        <span class="content-author">${escapeHtml(listing.sellerName || 'Seller')}</span>
+        <span class="content-category-pill cat-general">${listing.category || 'Other'}</span>
+        <span class="content-time">· ${formatRelativeTime(listing.createdAt)}</span>
+      </div>
+      <div class="content-title">${escapeHtml(listing.title)} — R${listing.price || 0}</div>
+      <p class="content-preview">${escapeHtml(listing.description || '')}</p>
+      <div class="content-meta-line">
+        ${listing.sold ? '<span>🔴 Sold</span>' : '<span>🟢 Available</span>'}
+      </div>
+    </div>
+    <div class="content-actions">
+      <button class="btn-delete-sm" data-action="delete-listing">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="3 6 5 6 21 6"/>
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+        </svg>
+        Delete
+      </button>
+    </div>
+  `;
+
+  card.querySelector('[data-action="delete-listing"]').addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (confirm(`Delete listing "${listing.title}"?`)) {
+      deleteListing(listing.id);
+    }
+  });
+
+  return card;
+}
+
+function createGroupCard(group) {
+  const card = document.createElement('div');
+  card.className = 'content-card';
+  const initials = getInitials(group.name || 'Group');
+
+  card.innerHTML = `
+    <div class="content-avatar" style="background:linear-gradient(135deg,#16A34A,#15803D);">${initials}</div>
+    <div class="content-body">
+      <div class="content-header">
+        <span class="content-author">${escapeHtml(group.name)}</span>
+        <span class="content-category-pill cat-general">${escapeHtml(group.moduleCode || 'General')}</span>
+        <span class="content-time">· ${formatRelativeTime(group.createdAt)}</span>
+      </div>
+      <p class="content-preview">${escapeHtml(group.description || '')}</p>
+      <div class="content-meta-line">
+        <span>👥 ${group.memberCount}/${group.maxMembers} members</span>
+        <span>📅 ${escapeHtml(group.day || '—')} · ${escapeHtml(group.time || '—')}</span>
+      </div>
+    </div>
+    <div class="content-actions">
+      <button class="btn-delete-sm" data-action="delete-group" data-id="${group.id}">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="3 6 5 6 21 6"/>
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+        </svg>
+        Delete
+      </button>
+    </div>
+  `;
+
+  card.querySelector('[data-action="delete-group"]').addEventListener('click', async (e) => {
+    e.stopPropagation();
+    if (!confirm(`Delete group "${group.name}"?`)) return;
+    try {
+      const res = await fetch(`${API}/study-groups/${group.id}`, {
+        method: 'DELETE',
+        headers: authHeaders()
+      });
+      if (!res.ok) throw new Error('Delete failed');
+      await loadAll();
+    } catch (err) {
+      alert('Error: ' + err.message);
+    }
+  });
+
+  return card;
+}
+
+async function deleteListing(id) {
+  try {
+    const res = await fetch(`${API}/marketplace/listings/${id}`, {
+      method: 'DELETE',
+      headers: authHeaders()
+    });
+    if (!res.ok) throw new Error('Delete failed');
+    await loadAll();
+  } catch (err) {
+    alert('Error: ' + err.message);
+  }
+}
+
+// ============================================================
+//  Post detail modal
 // ============================================================
 function openDetail(post) {
   if (!detailModal) return;
@@ -198,7 +339,7 @@ if (detailModal) detailModal.addEventListener('click', (e) => {
 });
 
 // ============================================================
-//  Delete
+//  Delete confirm
 // ============================================================
 function confirmDelete(post) {
   pendingDelete = post;
@@ -224,7 +365,7 @@ if (confirmBtn) {
       if (!res.ok) throw new Error('Delete failed');
       confirmModal.classList.add('hidden');
       pendingDelete = null;
-      await loadPosts();
+      await loadAll();
     } catch (err) {
       alert('Error: ' + err.message);
     }
@@ -232,7 +373,7 @@ if (confirmBtn) {
 }
 
 // ============================================================
-//  Tabs + filters
+//  Tabs + search
 // ============================================================
 tabs.forEach(tab => {
   tab.addEventListener('click', () => {
@@ -285,4 +426,4 @@ function formatRelativeTime(iso) {
 // ============================================================
 //  Init
 // ============================================================
-loadPosts();
+loadAll();

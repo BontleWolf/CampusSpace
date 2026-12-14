@@ -1,51 +1,48 @@
 // ============================================================
-//  Admin Profile — account info, activity summary, security
+//  Admin Profile — wired to backend
 // ============================================================
 
-// ---------- Element refs ----------
-const sidebar = document.getElementById('sidebar');
-const main = document.getElementById('main');
-const toggleBtn = document.getElementById('sidebarToggle');
-const logoutBtn = document.getElementById('logoutBtn');
-const logoutActionBtn = document.getElementById('logoutActionBtn');
-const pendingBadge = document.getElementById('pendingBadge');
+const API = 'http://localhost:8080/api';
 
-const profileAvatar = document.getElementById('profileAvatar');
-const profileName = document.getElementById('profileName');
-const profileBadge = document.getElementById('profileBadge');
-const profileMeta = document.getElementById('profileMeta');
-const topbarAvatar = document.getElementById('topbarAvatar');
-
-const editProfileBtn = document.getElementById('editProfileBtn');
-const editModal = document.getElementById('editModal');
-const closeEdit = document.getElementById('closeEdit');
-const cancelEdit = document.getElementById('cancelEdit');
-const editForm = document.getElementById('editForm');
-const editError = document.getElementById('editError');
-
-const statApprovals = document.getElementById('statApprovals');
-const statRejections = document.getElementById('statRejections');
-const statDeletions = document.getElementById('statDeletions');
-const statTotal = document.getElementById('statTotal');
-const recentActivity = document.getElementById('recentActivity');
-
-// ---------- Current admin ----------
-function getCurrentAdmin() {
-  try {
-    const raw = localStorage.getItem('adminUser');
-    if (raw) return JSON.parse(raw);
-  } catch {}
+function authHeaders() {
+  const token = localStorage.getItem('token');
   return {
-    firstName: 'Super',
-    lastName: 'Admin',
-    email: 'admin@campusspace.local',
-    phoneNumber: '012 382 5000',
-    role: 'SUPER_ADMIN',
-    createdAt: new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString(),
+    'Content-Type': 'application/json',
+    ...(token && { 'Authorization': `Bearer ${token}` })
   };
 }
 
-let currentAdmin = getCurrentAdmin();
+function $(id) { return document.getElementById(id); }
+
+// ---------- Element refs ----------
+const sidebar = $('sidebar');
+const main = $('main');
+const toggleBtn = $('sidebarToggle');
+const logoutBtn = $('logoutBtn');
+const logoutActionBtn = $('logoutActionBtn');
+const pendingBadge = $('pendingBadge');
+
+const profileAvatar = $('profileAvatar');
+const profileName = $('profileName');
+const profileBadge = $('profileBadge');
+const profileMeta = $('profileMeta');
+const topbarAvatar = $('topbarAvatar');
+
+const editProfileBtn = $('editProfileBtn');
+const editModal = $('editModal');
+const closeEdit = $('closeEdit');
+const cancelEdit = $('cancelEdit');
+const editForm = $('editForm');
+const editError = $('editError');
+
+const statApprovals = $('statApprovals');
+const statRejections = $('statRejections');
+const statDeletions = $('statDeletions');
+const statTotal = $('statTotal');
+const recentActivity = $('recentActivity');
+
+// ---------- State ----------
+let currentAdmin = null;
 
 // ---------- Sidebar ----------
 const savedState = localStorage.getItem('sidebarCollapsed');
@@ -68,47 +65,61 @@ if (window.innerWidth < 900) {
 function doLogout() {
   if (!confirm('Are you sure you want to log out?')) return;
   localStorage.removeItem('token');
+  localStorage.removeItem('user');
   localStorage.removeItem('adminUser');
   window.location.href = 'index.html';
 }
-
-logoutBtn.addEventListener('click', doLogout);
-logoutActionBtn.addEventListener('click', doLogout);
+if (logoutBtn) logoutBtn.addEventListener('click', doLogout);
+if (logoutActionBtn) logoutActionBtn.addEventListener('click', doLogout);
 
 // ============================================================
-//  Pending badge
+//  Load profile from backend
 // ============================================================
-function updatePendingBadge() {
+async function loadProfile() {
   try {
-    const users = JSON.parse(localStorage.getItem('campusUsers') || '[]');
-    const pending = users.filter(u => u.status === 'PENDING').length;
-    pendingBadge.textContent = pending;
-    pendingBadge.setAttribute('data-count', pending);
-  } catch {}
+    const res = await fetch(`${API}/auth/me`, { headers: authHeaders() });
+    if (res.status === 401 || res.status === 403) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      window.location.href = 'login.html';
+      return;
+    }
+    if (!res.ok) throw new Error('Failed to load profile');
+    currentAdmin = await res.json();
+    renderProfile();
+  } catch (err) {
+    console.error(err);
+    // fallback so page doesn't look broken
+    profileName.textContent = 'Admin';
+    profileMeta.textContent = 'Could not load profile';
+  }
 }
 
 // ============================================================
 //  Render profile
 // ============================================================
 function renderProfile() {
-  const fullName = `${currentAdmin.firstName || ''} ${currentAdmin.lastName || ''}`.trim() || 'Admin';
+  if (!currentAdmin) return;
+
+  const fullName = `${currentAdmin.firstName || ''} ${currentAdmin.lastName || ''}`.trim()
+    || currentAdmin.name
+    || 'Admin';
   const initials = getInitials(fullName);
 
   profileAvatar.textContent = initials;
   profileName.textContent = fullName;
+  topbarAvatar.textContent = (currentAdmin.firstName || fullName).charAt(0).toUpperCase();
 
   const roleLabel = {
     SUPER_ADMIN: 'Super Admin',
     ADMIN: 'Admin',
     FACULTY_ADMIN: 'Faculty Admin',
   }[currentAdmin.role] || 'Admin';
-
   profileBadge.textContent = roleLabel;
 
-  profileMeta.textContent = `${currentAdmin.email} · Member since ${formatDateLong(currentAdmin.createdAt)}`;
-  topbarAvatar.textContent = (currentAdmin.firstName || 'A').charAt(0).toUpperCase();
+  profileMeta.textContent =
+    `${currentAdmin.email || ''} · Member since ${formatDateLong(currentAdmin.createdAt)}`;
 
-  // Info list
   setText('infoFirstName', currentAdmin.firstName);
   setText('infoLastName', currentAdmin.lastName);
   setText('infoEmail', currentAdmin.email);
@@ -118,228 +129,139 @@ function renderProfile() {
 }
 
 function setText(id, value) {
-  const el = document.getElementById(id);
+  const el = $(id);
   if (el) el.textContent = value || '—';
 }
 
 function getInitials(name) {
   if (!name) return '?';
-  return name
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map(w => w[0])
-    .join('')
-    .toUpperCase();
+  return name.split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
 }
 
 // ============================================================
-//  Activity summary
+//  Pending badge from backend
 // ============================================================
-function renderActivity() {
-  let log = [];
+async function loadPendingBadge() {
   try {
-    log = JSON.parse(localStorage.getItem('campusAuditLog') || '[]');
-  } catch {}
-
-  // Count by action type
-  const approvals = log.filter(e => e.actionType === 'approve').length;
-  const rejections = log.filter(e => e.actionType === 'reject').length;
-  const deletions = log.filter(e => e.actionType === 'delete').length;
-
-  statApprovals.textContent = approvals;
-  statRejections.textContent = rejections;
-  statDeletions.textContent = deletions;
-  statTotal.textContent = log.length;
-
-  // Recent 4 actions
-  recentActivity.innerHTML = '';
-
-  if (log.length === 0) {
-    recentActivity.innerHTML = '<p class="empty-hint">No recent activity yet.</p>';
-    return;
+    const res = await fetch(`${API}/admin/pending`, { headers: authHeaders() });
+    if (!res.ok) return;
+    const pending = await res.json();
+    const count = Array.isArray(pending) ? pending.length : 0;
+    if (pendingBadge) {
+      pendingBadge.textContent = count;
+      pendingBadge.setAttribute('data-count', count);
+    }
+  } catch (err) {
+    console.warn('Pending badge:', err.message);
   }
+}
 
-  const recent = log.slice(-4).reverse();
+// ============================================================
+//  Activity summary from audit API
+// ============================================================
+async function loadActivity() {
+  try {
+    const res = await fetch(`${API}/admin/audit-logs?page=0&size=4`, { headers: authHeaders() });
+    if (!res.ok) throw new Error('Failed to load audit logs');
+    const data = await res.json();
 
-  recent.forEach(entry => {
-    const item = document.createElement('div');
-    item.className = 'activity-recent-item';
-    item.innerHTML = `
-      <span class="activity-recent-dot"></span>
-      <div class="activity-recent-text">
-        ${escapeHtml(entry.description || 'Performed an action')}
-        <div class="activity-recent-time">${formatRelativeTime(entry.timestamp)}</div>
-      </div>
-    `;
-    recentActivity.appendChild(item);
-  });
+    const stats = data.stats || {};
+    statApprovals.textContent = stats.approvals ?? 0;
+    statRejections.textContent = stats.rejections ?? 0;
+    statDeletions.textContent = stats.deletions ?? 0;
+    statTotal.textContent = stats.total ?? 0;
+
+    recentActivity.innerHTML = '';
+    const logs = data.content || [];
+
+    if (logs.length === 0) {
+      recentActivity.innerHTML = '<p class="empty-hint">No recent activity yet.</p>';
+      return;
+    }
+
+    logs.forEach(entry => {
+      const item = document.createElement('div');
+      item.className = 'activity-recent-item';
+      item.innerHTML = `
+        <span class="activity-recent-dot"></span>
+        <div class="activity-recent-text">
+          ${escapeHtml(entry.description || 'Performed an action')}
+          <div class="activity-recent-time">${formatRelativeTime(entry.createdAt)}</div>
+        </div>
+      `;
+      recentActivity.appendChild(item);
+    });
+  } catch (err) {
+    console.error(err);
+    recentActivity.innerHTML = `<p class="empty-hint">Could not load activity: ${escapeHtml(err.message)}</p>`;
+  }
 }
 
 // ============================================================
 //  Edit Profile modal
 // ============================================================
-editProfileBtn.addEventListener('click', openEdit);
+if (editProfileBtn) editProfileBtn.addEventListener('click', openEdit);
 
 function openEdit() {
-  document.getElementById('editFirstName').value = currentAdmin.firstName || '';
-  document.getElementById('editLastName').value = currentAdmin.lastName || '';
-  document.getElementById('editPhone').value = currentAdmin.phoneNumber || '';
-  document.getElementById('editEmail').value = currentAdmin.email || '';
+  if (!currentAdmin) return;
+  $('editFirstName').value = currentAdmin.firstName || '';
+  $('editLastName').value = currentAdmin.lastName || '';
+  $('editPhone').value = currentAdmin.phoneNumber || '';
+  $('editEmail').value = currentAdmin.email || '';
 
   editError.classList.add('hidden');
   editModal.classList.remove('hidden');
 }
 
-function closeEditModal() {
-  editModal.classList.add('hidden');
-}
+function closeEditModal() { editModal.classList.add('hidden'); }
 
-closeEdit.addEventListener('click', closeEditModal);
-cancelEdit.addEventListener('click', closeEditModal);
-editModal.addEventListener('click', (e) => {
+if (closeEdit) closeEdit.addEventListener('click', closeEditModal);
+if (cancelEdit) cancelEdit.addEventListener('click', closeEditModal);
+if (editModal) editModal.addEventListener('click', (e) => {
   if (e.target === editModal) closeEditModal();
 });
 
-editForm.addEventListener('submit', (e) => {
-  e.preventDefault();
-  editError.classList.add('hidden');
+if (editForm) {
+  editForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    editError.classList.add('hidden');
 
-  const firstName = document.getElementById('editFirstName').value.trim();
-  const lastName = document.getElementById('editLastName').value.trim();
+    const firstName = $('editFirstName').value.trim();
+    const lastName = $('editLastName').value.trim();
+    const phoneNumber = $('editPhone').value.trim();
 
-  if (!firstName || !lastName) {
-    editError.textContent = 'First and last name are required.';
-    editError.classList.remove('hidden');
-    return;
-  }
+    if (!firstName || !lastName) {
+      editError.textContent = 'First and last name are required.';
+      editError.classList.remove('hidden');
+      return;
+    }
 
-  currentAdmin.firstName = firstName;
-  currentAdmin.lastName = lastName;
-  currentAdmin.phoneNumber = document.getElementById('editPhone').value.trim();
-
-  localStorage.setItem('adminUser', JSON.stringify(currentAdmin));
-
-  renderProfile();
-  closeEditModal();
-});
+    try {
+      const res = await fetch(`${API}/auth/me`, {
+        method: 'PUT',
+        headers: authHeaders(),
+        body: JSON.stringify({ firstName, lastName, phoneNumber })
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.message || 'Save failed');
+      }
+      // Re-fetch to show fresh data
+      await loadProfile();
+      closeEditModal();
+    } catch (err) {
+      editError.textContent = err.message || 'Could not save profile';
+      editError.classList.remove('hidden');
+    }
+  });
+}
 
 // ============================================================
 //  Escape key
 // ============================================================
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !editModal.classList.contains('hidden')) {
+  if (e.key === 'Escape' && editModal && !editModal.classList.contains('hidden')) {
     closeEditModal();
-  }
-});
-
-// ============================================================
-//  Change Password Modal
-// ============================================================
-const changePasswordBtn = document.getElementById('changePasswordBtn');
-const passwordModal = document.getElementById('passwordModal');
-const closePasswordModal = document.getElementById('closePasswordModal');
-const cancelPasswordModal = document.getElementById('cancelPasswordModal');
-const sendResetBtn = document.getElementById('sendResetBtn');
-const resetEmail = document.getElementById('resetEmail');
-const passwordModalError = document.getElementById('passwordModalError');
-const passwordFormStep = document.getElementById('passwordFormStep');
-const passwordSuccessStep = document.getElementById('passwordSuccessStep');
-const passwordSuccessMessage = document.getElementById('passwordSuccessMessage');
-const closePasswordSuccess = document.getElementById('closePasswordSuccess');
-
-// Open modal
-if (changePasswordBtn) {
-  changePasswordBtn.addEventListener('click', () => {
-    // Pre-fill email from current user
-    const email = (typeof currentUser !== 'undefined' && currentUser?.email)
-      || (typeof currentAdmin !== 'undefined' && currentAdmin?.email)
-      || '';
-
-    resetEmail.value = email;
-
-    // Reset to form state
-    passwordFormStep.classList.remove('hidden');
-    passwordSuccessStep.classList.add('hidden');
-    passwordModalError.classList.add('hidden');
-    sendResetBtn.disabled = false;
-    sendResetBtn.textContent = 'Send Reset Link';
-
-    passwordModal.classList.remove('hidden');
-  });
-}
-
-// Close handlers
-function closePassword() {
-  passwordModal.classList.add('hidden');
-}
-
-if (closePasswordModal) closePasswordModal.addEventListener('click', closePassword);
-if (cancelPasswordModal) cancelPasswordModal.addEventListener('click', closePassword);
-if (closePasswordSuccess) closePasswordSuccess.addEventListener('click', closePassword);
-
-if (passwordModal) {
-  passwordModal.addEventListener('click', (e) => {
-    if (e.target === passwordModal) closePassword();
-  });
-}
-
-// Send reset link
-if (sendResetBtn) {
-  sendResetBtn.addEventListener('click', () => {
-    passwordModalError.classList.add('hidden');
-
-    const email = resetEmail.value.trim().toLowerCase();
-
-    if (!email) {
-      passwordModalError.textContent = 'Please enter your email address.';
-      passwordModalError.classList.remove('hidden');
-      return;
-    }
-
-    // Basic email validation
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      passwordModalError.textContent = 'Please enter a valid email address.';
-      passwordModalError.classList.remove('hidden');
-      return;
-    }
-
-    // Show "sending" state
-    sendResetBtn.disabled = true;
-    sendResetBtn.textContent = 'Sending…';
-
-    // Simulate sending
-    setTimeout(() => {
-      // Generate demo token
-      const token = 'demo_' + Math.random().toString(36).substring(2, 15) + Date.now().toString(36);
-
-      // Store for validation on reset-password page
-      try {
-        const pendingResets = JSON.parse(localStorage.getItem('campusPasswordResets') || '{}');
-        pendingResets[token] = {
-          email,
-          createdAt: new Date().toISOString(),
-          expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
-        };
-        localStorage.setItem('campusPasswordResets', JSON.stringify(pendingResets));
-      } catch {}
-
-      // Log demo link to console
-      console.log('%c🔗 DEMO — this is the link that would be in the email:', 'color: #D2232A; font-weight: bold; font-size: 14px;');
-      console.log(`${window.location.origin}/reset-password.html?token=${token}&email=${encodeURIComponent(email)}`);
-
-      // Switch to success state
-      passwordSuccessMessage.textContent = `If an account exists for ${email}, a reset link has been sent. Check your inbox (and spam folder).`;
-      passwordFormStep.classList.add('hidden');
-      passwordSuccessStep.classList.remove('hidden');
-    }, 1000);
-  });
-}
-
-// Escape key closes modal
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && passwordModal && !passwordModal.classList.contains('hidden')) {
-    closePassword();
   }
 });
 
@@ -349,31 +271,23 @@ document.addEventListener('keydown', (e) => {
 function escapeHtml(str) {
   if (!str) return '';
   return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
 }
 
 function formatDateLong(iso) {
   if (!iso) return '—';
   return new Date(iso).toLocaleDateString('en-ZA', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
+    day: 'numeric', month: 'long', year: 'numeric'
   });
 }
 
 function formatRelativeTime(iso) {
   if (!iso) return '';
-  const now = Date.now();
-  const then = new Date(iso).getTime();
-  const diffMs = now - then;
-  const diffMin = Math.floor(diffMs / (1000 * 60));
-  const diffHr = Math.floor(diffMs / (1000 * 60 * 60));
-  const diffDay = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-
+  const diffMs = Date.now() - new Date(iso).getTime();
+  const diffMin = Math.floor(diffMs / 60000);
+  const diffHr = Math.floor(diffMs / 3600000);
+  const diffDay = Math.floor(diffMs / 86400000);
   if (diffMin < 1) return 'just now';
   if (diffMin < 60) return `${diffMin}m ago`;
   if (diffHr < 24) return `${diffHr}h ago`;
@@ -383,10 +297,9 @@ function formatRelativeTime(iso) {
   return new Date(iso).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' });
 }
 
-
 // ============================================================
 //  Init
 // ============================================================
-updatePendingBadge();
-renderProfile();
-renderActivity();
+loadProfile();
+loadPendingBadge();
+loadActivity();

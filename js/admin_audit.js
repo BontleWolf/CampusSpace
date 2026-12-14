@@ -1,6 +1,16 @@
 // ============================================================
-//  Admin Audit Log — full history of admin actions
+//  Admin Audit Log — real backend
 // ============================================================
+
+const API = 'http://localhost:8080/api';
+
+function authHeaders() {
+  const token = localStorage.getItem('token');
+  return {
+    'Content-Type': 'application/json',
+    ...(token && { 'Authorization': `Bearer ${token}` })
+  };
+}
 
 function $(id) { return document.getElementById(id); }
 
@@ -23,6 +33,8 @@ const statDeletions = $('statDeletions');
 // ---------- State ----------
 let currentFilter = 'all';
 let searchTerm = '';
+let allLogs = [];      // full page of logs from server
+let stats = { total: 0, approvals: 0, rejections: 0, deletions: 0 };
 
 // ---------- Sidebar ----------
 const savedState = localStorage.getItem('sidebarCollapsed');
@@ -43,50 +55,69 @@ if (window.innerWidth < 900) {
 }
 
 // ============================================================
-//  Data
+//  Load from backend
 // ============================================================
-function loadLog() {
+async function loadLogs() {
   try {
-    const log = JSON.parse(localStorage.getItem('campusAuditLog') || '[]');
-    // Sort newest first
-    return log.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-  } catch { return []; }
+    const params = new URLSearchParams();
+    if (currentFilter !== 'all') params.set('category', currentFilter);
+    params.set('page', '0');
+    params.set('size', '200');
+
+    const res = await fetch(`${API}/admin/audit-logs?${params}`, { headers: authHeaders() });
+
+    if (res.status === 401 || res.status === 403) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      window.location.href = 'login.html';
+      return;
+    }
+    if (!res.ok) throw new Error('Failed to load audit logs');
+
+    const data = await res.json();
+
+    allLogs = data.content || [];
+    stats = data.stats || stats;
+
+    // Update stat cards (always from server counts, not filtered)
+    if (statTotal)      statTotal.textContent      = stats.total      ?? 0;
+    if (statApprovals)  statApprovals.textContent  = stats.approvals  ?? 0;
+    if (statRejections) statRejections.textContent = stats.rejections ?? 0;
+    if (statDeletions)  statDeletions.textContent  = stats.deletions  ?? 0;
+
+    render();
+  } catch (err) {
+    console.error(err);
+    if (auditList) {
+      auditList.innerHTML = `<p style="color:#dc2626;padding:20px;">Cannot reach server: ${escapeHtml(err.message)}</p>`;
+    }
+  }
 }
 
-function updatePendingBadge() {
-  try {
-    const users = JSON.parse(localStorage.getItem('campusUsers') || '[]');
-    const pending = users.filter(u => u.status === 'PENDING').length;
-    pendingBadge.textContent = pending;
-    pendingBadge.setAttribute('data-count', pending);
-  } catch {}
+// ============================================================
+//  Helpers to map backend fields → what the UI expects
+// ============================================================
+function deriveActionType(action) {
+  const a = (action || '').toUpperCase();
+  if (a.includes('APPROV')) return 'approve';
+  if (a.includes('REJECT')) return 'reject';
+  if (a.includes('DELETE')) return 'delete';
+  if (a.includes('CREATE')) return 'create';
+  return 'edit';
 }
 
 // ============================================================
 //  Render
 // ============================================================
 function render() {
-  updatePendingBadge();
+  let log = allLogs;
 
-  let log = loadLog();
-
-  // Stats (computed from full log, not filtered)
-  statTotal.textContent = log.length;
-  statApprovals.textContent = log.filter(e => e.actionType === 'approve').length;
-  statRejections.textContent = log.filter(e => e.actionType === 'reject').length;
-  statDeletions.textContent = log.filter(e => e.actionType === 'delete').length;
-
-  // Filter by action type
-  if (currentFilter !== 'all') {
-    log = log.filter(e => e.actionType === currentFilter);
-  }
-
-  // Search
+  // Client-side search (on top of server filter)
   if (searchTerm) {
     const q = searchTerm.toLowerCase();
     log = log.filter(e =>
       (e.description || '').toLowerCase().includes(q) ||
-      (e.adminName || '').toLowerCase().includes(q)
+      (e.actorName || '').toLowerCase().includes(q)
     );
   }
 
@@ -103,16 +134,15 @@ function render() {
   auditList.classList.remove('hidden');
   emptyState.classList.add('hidden');
 
-  log.forEach(entry => {
-    auditList.appendChild(createAuditRow(entry));
-  });
+  log.forEach(entry => auditList.appendChild(createAuditRow(entry)));
 }
 
 function createAuditRow(entry) {
   const row = document.createElement('div');
   row.className = 'audit-row';
 
-  const actionType = entry.actionType || 'edit';
+  const actionType = deriveActionType(entry.action);
+
   const icons = {
     approve: '<polyline points="20 6 9 17 4 12"/>',
     reject: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
@@ -122,16 +152,17 @@ function createAuditRow(entry) {
   };
 
   const actionLabels = {
-    approve: 'Approved',
-    reject: 'Rejected',
-    delete: 'Deleted',
-    edit: 'Edited',
-    create: 'Created',
+    approve: 'Approved', reject: 'Rejected', delete: 'Deleted',
+    edit: 'Edited', create: 'Created',
   };
 
-  const dateObj = new Date(entry.timestamp);
+  const dateObj = new Date(entry.createdAt || Date.now());
   const dateStr = dateObj.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' });
   const timeStr = dateObj.toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' });
+
+  const failedBadge = entry.success === false
+    ? ' <span class="audit-action-badge reject" style="margin-left:6px;">Failed</span>'
+    : '';
 
   row.innerHTML = `
     <div class="audit-icon ${actionType}">
@@ -142,11 +173,13 @@ function createAuditRow(entry) {
 
     <div class="audit-body">
       <div class="audit-description">
-        <strong>${escapeHtml(entry.adminName || 'Admin')}</strong> ${escapeHtml(entry.description || 'performed an action')}
+        <strong>${escapeHtml(entry.actorName || 'Admin')}</strong>
+        ${escapeHtml(entry.description || 'performed an action')}
       </div>
       <div class="audit-meta">
         <span class="audit-action-badge ${actionType}">${actionLabels[actionType] || actionType}</span>
-        <span>${formatRelativeTime(entry.timestamp)}</span>
+        ${failedBadge}
+        <span>${formatRelativeTime(entry.createdAt)}</span>
       </div>
     </div>
 
@@ -160,19 +193,19 @@ function createAuditRow(entry) {
 }
 
 // ============================================================
-//  Filter tabs
+//  Filter tabs — now triggers a server call
 // ============================================================
 filterTabs.forEach(tab => {
   tab.addEventListener('click', () => {
     filterTabs.forEach(t => t.classList.remove('active'));
     tab.classList.add('active');
     currentFilter = tab.dataset.filter;
-    render();
+    loadLogs();          // re-fetch with category filter
   });
 });
 
 // ============================================================
-//  Search
+//  Search — client-side over the current page
 // ============================================================
 let searchTimeout;
 searchInput.addEventListener('input', () => {
@@ -189,20 +222,16 @@ searchInput.addEventListener('input', () => {
 function escapeHtml(str) {
   if (!str) return '';
   return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
 }
 
 function formatRelativeTime(iso) {
   if (!iso) return '';
   const diffMs = Date.now() - new Date(iso).getTime();
-  const diffMin = Math.floor(diffMs / (1000 * 60));
-  const diffHr = Math.floor(diffMs / (1000 * 60 * 60));
-  const diffDay = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-
+  const diffMin = Math.floor(diffMs / 60000);
+  const diffHr = Math.floor(diffMs / 3600000);
+  const diffDay = Math.floor(diffMs / 86400000);
   if (diffMin < 1) return 'just now';
   if (diffMin < 60) return `${diffMin}m ago`;
   if (diffHr < 24) return `${diffHr}h ago`;
@@ -215,4 +244,4 @@ function formatRelativeTime(iso) {
 // ============================================================
 //  Init
 // ============================================================
-render();
+loadLogs();

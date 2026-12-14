@@ -1,5 +1,6 @@
 package com.campus.campus_space.event;
 
+import com.campus.campus_space.audit.AuditService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -16,11 +17,14 @@ public class EventController {
 
     private final EventRepository eventRepository;
     private final EventRsvpRepository rsvpRepository;
+    private final AuditService auditService;
 
     public EventController(EventRepository eventRepository,
-                           EventRsvpRepository rsvpRepository) {
+                           EventRsvpRepository rsvpRepository,
+                           AuditService auditService) {
         this.eventRepository = eventRepository;
         this.rsvpRepository = rsvpRepository;
+        this.auditService = auditService;
     }
 
     // Get all events with RSVP counts + current user's RSVP status
@@ -76,7 +80,7 @@ public class EventController {
         String email = auth.getName();
 
         event.setCreatedBy(userId);
-        event.setCreatedByName(email); // can be refined to show "First Last" later
+        event.setCreatedByName(email);
 
         Event saved = eventRepository.save(event);
         return ResponseEntity.ok(saved);
@@ -87,7 +91,7 @@ public class EventController {
     public ResponseEntity<?> rsvp(@PathVariable Long id,
                                   @RequestBody Map<String, String> body,
                                   Authentication auth) {
-        String status = body.get("status"); // "GOING" or "INTERESTED" or null
+        String status = body.get("status");
         if (status != null && !status.equals("GOING") && !status.equals("INTERESTED")) {
             return ResponseEntity.badRequest().body(Map.of("message", "Invalid status"));
         }
@@ -103,12 +107,10 @@ public class EventController {
         Optional<EventRsvp> existingOpt = rsvpRepository.findByEventIdAndUserId(id, userId);
 
         if (status == null) {
-            // No status = remove RSVP
             existingOpt.ifPresent(rsvpRepository::delete);
             return ResponseEntity.ok(Map.of("message", "RSVP removed"));
         }
 
-        // Capacity check for GOING
         if ("GOING".equals(status) && event.getCapacity() != null) {
             long goingCount = rsvpRepository.countByEventIdAndStatus(id, "GOING");
             boolean alreadyGoing = existingOpt.map(r -> "GOING".equals(r.getStatus())).orElse(false);
@@ -135,7 +137,7 @@ public class EventController {
         return ResponseEntity.ok(Map.of("message", "RSVP updated", "status", status));
     }
 
-    // Delete event (creator or ADMIN — enforced by checking createdBy vs current user)
+    // Delete event (creator or ADMIN)
     @DeleteMapping("/{id}")
     public ResponseEntity<?> delete(@PathVariable Long id, Authentication auth) {
         Optional<Event> opt = eventRepository.findById(id);
@@ -147,13 +149,23 @@ public class EventController {
                 .map(a -> a.getAuthority().replace("ROLE_", "")).orElse("STUDENT");
 
         if (!event.getCreatedBy().equals(userId) && !"ADMIN".equals(role)) {
+            auditService.logFailure(
+                "EVENT_DELETE_DENIED", "EVENT", id,
+                "Attempted to delete event \"" + event.getTitle() + "\"",
+                "Not creator or admin"
+            );
             return ResponseEntity.status(403).body(Map.of("message", "Only the creator or an admin can delete"));
         }
 
-        // Delete RSVPs first (foreign key-like cleanup)
+        String title = event.getTitle();
         List<EventRsvp> rsvps = rsvpRepository.findByEventId(id);
         rsvpRepository.deleteAll(rsvps);
         eventRepository.deleteById(id);
+
+        auditService.log(
+            "EVENT_DELETED", "EVENT", id,
+            "Deleted event \"" + title + "\""
+        );
 
         return ResponseEntity.ok(Map.of("message", "Event deleted"));
     }

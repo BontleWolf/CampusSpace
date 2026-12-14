@@ -30,6 +30,22 @@ public class User {
 
     private String staffNumber;
 
+    // --- Student profile fields ---
+    private String course;
+    private String yearOfStudy;
+    private String faculty;
+    private String campus;
+
+    // --- Staff profile fields ---
+    private String department;
+    private String officeLocation;
+    private String officeHoursMonday;
+    private String officeHoursTuesday;
+    private String officeHoursWednesday;
+    private String officeHoursThursday;
+    private String officeHoursFriday;
+    private String officeHoursNotes;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Role role;
@@ -39,19 +55,13 @@ public class User {
     private Status status = Status.PENDING;
 
     private LocalDateTime createdAt;
-
     private LocalDateTime approvedAt;
-
     private Long approvedBy;
 
     @PrePersist
     protected void onCreate() {
-        if (createdAt == null) {
-            createdAt = LocalDateTime.now();
-        }
-        if (status == null) {
-            status = Status.PENDING;
-        }
+        if (createdAt == null) createdAt = LocalDateTime.now();
+        if (status == null) status = Status.PENDING;
     }
 
     // --- Getters and setters ---
@@ -79,6 +89,42 @@ public class User {
 
     public String getStaffNumber() { return staffNumber; }
     public void setStaffNumber(String staffNumber) { this.staffNumber = staffNumber; }
+
+    public String getCourse() { return course; }
+    public void setCourse(String course) { this.course = course; }
+
+    public String getYearOfStudy() { return yearOfStudy; }
+    public void setYearOfStudy(String yearOfStudy) { this.yearOfStudy = yearOfStudy; }
+
+    public String getFaculty() { return faculty; }
+    public void setFaculty(String faculty) { this.faculty = faculty; }
+
+    public String getCampus() { return campus; }
+    public void setCampus(String campus) { this.campus = campus; }
+
+    public String getDepartment() { return department; }
+    public void setDepartment(String department) { this.department = department; }
+
+    public String getOfficeLocation() { return officeLocation; }
+    public void setOfficeLocation(String officeLocation) { this.officeLocation = officeLocation; }
+
+    public String getOfficeHoursMonday() { return officeHoursMonday; }
+    public void setOfficeHoursMonday(String v) { this.officeHoursMonday = v; }
+
+    public String getOfficeHoursTuesday() { return officeHoursTuesday; }
+    public void setOfficeHoursTuesday(String v) { this.officeHoursTuesday = v; }
+
+    public String getOfficeHoursWednesday() { return officeHoursWednesday; }
+    public void setOfficeHoursWednesday(String v) { this.officeHoursWednesday = v; }
+
+    public String getOfficeHoursThursday() { return officeHoursThursday; }
+    public void setOfficeHoursThursday(String v) { this.officeHoursThursday = v; }
+
+    public String getOfficeHoursFriday() { return officeHoursFriday; }
+    public void setOfficeHoursFriday(String v) { this.officeHoursFriday = v; }
+
+    public String getOfficeHoursNotes() { return officeHoursNotes; }
+    public void setOfficeHoursNotes(String notes) { this.officeHoursNotes = notes; }
 
     public Role getRole() { return role; }
     public void setRole(Role role) { this.role = role; }

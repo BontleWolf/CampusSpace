@@ -1,8 +1,10 @@
 package com.campus.campus_space.community;
 
+import com.campus.campus_space.audit.AuditService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -17,13 +19,16 @@ public class CommunityController {
     private final PostRepository postRepository;
     private final CommentRepository commentRepository;
     private final PostLikeRepository likeRepository;
+    private final AuditService auditService;
 
     public CommunityController(PostRepository postRepository,
                                CommentRepository commentRepository,
-                               PostLikeRepository likeRepository) {
+                               PostLikeRepository likeRepository,
+                               AuditService auditService) {
         this.postRepository = postRepository;
         this.commentRepository = commentRepository;
         this.likeRepository = likeRepository;
+        this.auditService = auditService;
     }
 
     // ---------- List all posts with like counts + my like status ----------
@@ -72,6 +77,7 @@ public class CommunityController {
 
     // ---------- Delete post (author or admin) ----------
     @DeleteMapping("/posts/{id}")
+    @Transactional
     public ResponseEntity<?> deletePost(@PathVariable Long id, Authentication auth) {
         Optional<Post> opt = postRepository.findById(id);
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
@@ -82,13 +88,27 @@ public class CommunityController {
                 .map(a -> a.getAuthority().replace("ROLE_", "")).orElse("STUDENT");
 
         if (!post.getAuthorId().equals(userId) && !"ADMIN".equals(role)) {
+            auditService.logFailure(
+                "POST_DELETE_DENIED", "POST", id,
+                "Attempted to delete post by " + post.getAuthorName(),
+                "Not author or admin"
+            );
             return ResponseEntity.status(403).body(Map.of("message", "Only the author or an admin can delete"));
         }
 
-        // Cascade delete comments + likes
+        String author = post.getAuthorName();
+        String preview = post.getContent() != null && post.getContent().length() > 60
+                ? post.getContent().substring(0, 60) + "…"
+                : post.getContent();
+
         commentRepository.deleteByPostId(id);
         likeRepository.deleteByPostId(id);
         postRepository.deleteById(id);
+
+        auditService.log(
+            "POST_DELETED", "POST", id,
+            "Deleted post by " + author + ": \"" + preview + "\""
+        );
 
         return ResponseEntity.ok(Map.of("message", "Post deleted"));
     }
