@@ -1,20 +1,25 @@
 // ============================================================
-//  Campus Map — tab switcher, quick places, sidebar
+//  Campus Map — static image, switched by the user's campus
 // ============================================================
+
+const API = 'http://localhost:8080/api';
+
+function authHeaders() {
+  const token = localStorage.getItem('token');
+  return {
+    'Content-Type': 'application/json',
+    ...(token && { 'Authorization': `Bearer ${token}` })
+  };
+}
 
 // ---------- Element refs ----------
 const sidebar = document.getElementById('sidebar');
 const main = document.getElementById('main');
 const toggleBtn = document.getElementById('sidebarToggle');
 const logoutBtn = document.getElementById('logoutBtn');
-
-const mapTabs = document.querySelectorAll('.map-tab');
-const viewOverhead = document.getElementById('viewOverhead');
-const viewStreet = document.getElementById('viewStreet');
-const overheadIframe = document.getElementById('overheadIframe');
-const streetIframe = document.getElementById('streetIframe');
-const overheadPlaceholder = document.getElementById('overheadPlaceholder');
-const quickPlaceBtns = document.querySelectorAll('.quick-place-btn');
+const campusImage = document.getElementById('campusImage');
+const campusSub = document.getElementById('campusSub');
+const campusNameHint = document.getElementById('campusNameHint');
 
 // ---------- Sidebar ----------
 const savedState = localStorage.getItem('sidebarCollapsed');
@@ -42,93 +47,69 @@ logoutBtn.addEventListener('click', () => {
 });
 
 // ============================================================
-//  Tab switcher
+//  Campus → image mapping
+//  Keys are lowercased for case-insensitive matching.
+//  Everything not listed falls back to the Pretoria image.
 // ============================================================
-mapTabs.forEach(tab => {
-  tab.addEventListener('click', () => {
-    mapTabs.forEach(t => t.classList.remove('active'));
-    tab.classList.add('active');
+const CAMPUS_IMAGES = {
+  'soshanguve south': 'images/soshasouth_map.png',
+  'soshanguve north': 'images/soshanorth_map.png',
+  'emalahleni':       'images/emalahleni_map.png',
+  'pretoria':         'images/pretoria_map.png',
+};
 
-    const view = tab.dataset.view;
+const DEFAULT_CAMPUS = 'Pretoria';
+const DEFAULT_IMAGE  = 'images/pretoria_map.png';
 
-    if (view === 'overhead') {
-      viewOverhead.classList.add('active');
-      viewStreet.classList.remove('active');
-    } else {
-      viewOverhead.classList.remove('active');
-      viewStreet.classList.add('active');
-    }
-  });
-});
-
-// ============================================================
-//  API key detection
-// ============================================================
-// If the iframe src still contains YOUR_API_KEY_HERE, hide the iframe
-// and show the placeholder instead. Once you replace it with a real key,
-// the iframe shows automatically.
-function checkApiKey() {
-  const hasKey = !overheadIframe.src.includes('YOUR_API_KEY_HERE');
-
-  if (hasKey) {
-    // Show iframe, hide placeholder
-    overheadIframe.style.display = 'block';
-    streetIframe.style.display = 'block';
-    if (overheadPlaceholder) overheadPlaceholder.style.display = 'none';
-  } else {
-    // Keep placeholder visible
-    overheadIframe.style.display = 'none';
-    streetIframe.style.display = 'none';
-  }
+function imageForCampus(campus) {
+  if (!campus) return DEFAULT_IMAGE;
+  const key = String(campus).trim().toLowerCase();
+  return CAMPUS_IMAGES[key] || DEFAULT_IMAGE;
 }
 
-checkApiKey();
-
 // ============================================================
-//  Quick place buttons
+//  Load the user, pick the right campus image
 // ============================================================
-quickPlaceBtns.forEach(btn => {
-  btn.addEventListener('click', () => {
-    const place = btn.dataset.place;
-    const apiKey = getApiKey();
+async function loadCampusMap() {
+  try {
+    const res = await fetch(`${API}/auth/me`, { headers: authHeaders() });
 
-    if (!apiKey) {
-      alert(`"${place}" — map requires a Google Maps API key.\n\nSee the code comments for setup instructions.`);
+    if (res.status === 401 || res.status === 403) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      window.location.href = 'login.html';
       return;
     }
 
-    // Switch to overhead tab
-    mapTabs.forEach(t => t.classList.remove('active'));
-    document.querySelector('.map-tab[data-view="overhead"]').classList.add('active');
-    viewOverhead.classList.add('active');
-    viewStreet.classList.remove('active');
+    if (!res.ok) throw new Error('Failed to load user');
+    const user = await res.json();
 
-    // Update iframe to search for this place
-    const query = encodeURIComponent(`${place}, Tshwane University of Technology Pretoria`);
-    overheadIframe.src =
-      `https://www.google.com/maps/embed/v1/place?key=${apiKey}&q=${query}&maptype=satellite&zoom=18`;
-  });
-});
+    // Prefer the campus on the user record; fall back to the cached
+    // localStorage user if /auth/me doesn't return it.
+    let campus = user.campus;
+    if (!campus) {
+      try {
+        const cached = JSON.parse(localStorage.getItem('user') || '{}');
+        campus = cached.campus;
+      } catch {}
+    }
+    campus = campus || DEFAULT_CAMPUS;
 
-function getApiKey() {
-  const match = overheadIframe.src.match(/key=([^&]+)/);
-  if (!match || match[1] === 'YOUR_API_KEY_HERE') return null;
-  return match[1];
-}
+    campusImage.src = imageForCampus(campus);
+    campusImage.alt = `Tshwane University of Technology — ${campus} Campus map`;
 
-// ============================================================
-//  If user's campus is NOT Pretoria, show a note
-// ============================================================
-const user = JSON.parse(localStorage.getItem('user') || '{}');
-const campus = user.campus || 'Pretoria';
-
-if (campus !== 'Pretoria') {
-  const welcomeSub = document.querySelector('.welcome-sub');
-  if (welcomeSub) {
-    welcomeSub.innerHTML = `
-      Tshwane University of Technology —
-      <strong style="color:var(--tut-red);">${campus} Campus</strong>
-      <br><small style="color:var(--ink-dim);font-size:12.5px;">Map currently showing Pretoria campus</small>
-    `;
+    if (campusSub) {
+      campusSub.textContent = `Tshwane University of Technology — ${campus} Campus`;
+    }
+    if (campusNameHint) {
+      campusNameHint.textContent = campus;
+    }
+  } catch (err) {
+    console.error(err);
+    // On any error, show the default map rather than a broken image
+    campusImage.src = DEFAULT_IMAGE;
+    campusImage.alt = 'Tshwane University of Technology — Pretoria Campus map';
   }
 }
+
+loadCampusMap();

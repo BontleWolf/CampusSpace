@@ -10,4 +10,4 @@ public class CampusSpaceApplication {
 		SpringApplication.run(CampusSpaceApplication.class, args);
 	}
 
-} 
+}

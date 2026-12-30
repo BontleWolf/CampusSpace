@@ -1,6 +1,27 @@
 // ============================================================
-//  Staff Modules — view, edit, see details
+//  Staff Modules — view, edit, add (API-backed)
 // ============================================================
+
+// ---------- API config ----------
+const API = 'http://localhost:8080/api';
+
+function authHeaders() {
+  const token = localStorage.getItem('token');
+  return {
+    'Content-Type': 'application/json',
+    ...(token && { 'Authorization': `Bearer ${token}` })
+  };
+}
+
+function handleAuthFailure(res) {
+  if (res.status === 401 || res.status === 403) {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    window.location.href = 'login.html';
+    return true;
+  }
+  return false;
+}
 
 // ---------- Element refs ----------
 const sidebar = document.getElementById('sidebar');
@@ -24,8 +45,16 @@ const cancelEdit = document.getElementById('cancelEdit');
 const editForm = document.getElementById('editForm');
 const editError = document.getElementById('editError');
 
+// Add-module refs
+const addModal = document.getElementById('addModal');
+const addBtn = document.getElementById('addModuleBtn');
+const closeAdd = document.getElementById('closeAdd');
+const cancelAdd = document.getElementById('cancelAdd');
+const addForm = document.getElementById('addForm');
+const addError = document.getElementById('addError');
+
 // ---------- State ----------
-let modules = loadModules();
+let modules = [];
 let currentFilter = 'active';
 let selectedModuleId = null;
 
@@ -55,63 +84,27 @@ logoutBtn.addEventListener('click', () => {
 });
 
 // ============================================================
-//  Storage + mock data
+//  Load modules from backend
 // ============================================================
-function loadModules() {
+async function loadModules() {
+  const params = new URLSearchParams();
+  if (currentFilter !== 'all') params.set('status', currentFilter);
+
   try {
-    const raw = localStorage.getItem('staffModules');
-    if (raw) return JSON.parse(raw);
-    const mock = getMockModules();
-    localStorage.setItem('staffModules', JSON.stringify(mock));
-    return mock;
-  } catch {
-    return [];
+    const res = await fetch(`${API}/staff/modules?${params}`, { headers: authHeaders() });
+    if (handleAuthFailure(res)) return;
+    if (!res.ok) throw new Error('Failed to load modules');
+
+    modules = await res.json();
+    renderModules();
+  } catch (err) {
+    console.error(err);
+    modulesGrid.innerHTML = `
+      <p style="color:#dc2626;padding:20px;grid-column:1/-1;">
+        Cannot reach server: ${escapeHtml(err.message)}
+      </p>`;
+    modulesCount.textContent = '0 modules';
   }
-}
-
-function saveModules() {
-  localStorage.setItem('staffModules', JSON.stringify(modules));
-}
-
-function getMockModules() {
-  return [
-    {
-      id: 'm1',
-      code: 'CSC301',
-      name: 'Programming III',
-      credits: 12,
-      semester: '2026-S2',
-      description: 'Advanced programming concepts including OOP, data structures, and modern design patterns. Includes weekly lab sessions.',
-      status: 'active',
-    },
-    {
-      id: 'm2',
-      code: 'CSC302',
-      name: 'Advanced Programming',
-      credits: 12,
-      semester: '2026-S2',
-      description: 'Deep dive into advanced software engineering: concurrency, patterns, testing, and performance.',
-      status: 'active',
-    },
-    {
-      id: 'm3',
-      code: 'CSC201',
-      name: 'Data Structures',
-      credits: 12,
-      semester: '2026-S2',
-      description: 'Arrays, linked lists, trees, hash maps, and algorithm analysis. Foundation course for the CS stream.',
-      status: 'active',
-    },
-    {
-      id: 'm4',
-      code: 'CSC202',
-      name: 'Web Development',
-      credits: 12,
-      semester: '2026-S1',
-      description: 'HTML, CSS, JavaScript, and modern web frameworks. Covers full-stack basics.',
-      status: 'archived',
-    },
-  ];
 }
 
 // ============================================================
@@ -120,15 +113,9 @@ function getMockModules() {
 function renderModules() {
   modulesGrid.innerHTML = '';
 
-  let filtered = modules;
+  modulesCount.textContent = `${modules.length} module${modules.length === 1 ? '' : 's'}`;
 
-  if (currentFilter !== 'all') {
-    filtered = modules.filter(m => m.status === currentFilter);
-  }
-
-  modulesCount.textContent = `${filtered.length} module${filtered.length === 1 ? '' : 's'}`;
-
-  if (filtered.length === 0) {
+  if (modules.length === 0) {
     modulesGrid.classList.add('hidden');
     emptyState.classList.remove('hidden');
     return;
@@ -137,7 +124,7 @@ function renderModules() {
   modulesGrid.classList.remove('hidden');
   emptyState.classList.add('hidden');
 
-  filtered.forEach(mod => {
+  modules.forEach(mod => {
     modulesGrid.appendChild(createModuleCard(mod));
   });
 }
@@ -163,7 +150,7 @@ function createModuleCard(mod) {
         <span class="module-stat-lbl">Credits</span>
       </div>
       <div class="module-stat">
-        <span class="module-stat-num">${mod.semester.split('-')[1] || mod.semester}</span>
+        <span class="module-stat-num">${escapeHtml(String(mod.semester).split('-')[1] || mod.semester)}</span>
         <span class="module-stat-lbl">Semester</span>
       </div>
       <div class="module-stat">
@@ -274,7 +261,7 @@ editModal.addEventListener('click', (e) => {
   if (e.target === editModal) closeEditModal();
 });
 
-editForm.addEventListener('submit', (e) => {
+editForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   editError.classList.add('hidden');
 
@@ -298,14 +285,106 @@ editForm.addEventListener('submit', (e) => {
   const mod = modules.find(m => m.id === selectedModuleId);
   if (!mod) return;
 
-  mod.name = name;
-  mod.credits = credits;
-  mod.semester = semester;
-  mod.description = description;
+  try {
+    const res = await fetch(`${API}/staff/modules/${mod.id}`, {
+      method: 'PUT',
+      headers: authHeaders(),
+      body: JSON.stringify({ name, credits, semester, description }),
+    });
 
-  saveModules();
-  renderModules();
-  closeEditModal();
+    if (handleAuthFailure(res)) return;
+
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new Error(body.message || 'Failed to save changes');
+    }
+
+    const updated = await res.json();
+
+    const idx = modules.findIndex(m => m.id === updated.id);
+    if (idx >= 0) modules[idx] = updated;
+
+    closeEditModal();
+    loadModules();
+  } catch (err) {
+    editError.textContent = err.message;
+    editError.classList.remove('hidden');
+  }
+});
+
+// ============================================================
+//  Add modal
+// ============================================================
+function openAddModal() {
+  addForm.reset();
+  document.getElementById('addCredits').value = 12;
+  addError.classList.add('hidden');
+  addModal.classList.remove('hidden');
+  document.getElementById('addCode').focus();
+}
+
+function closeAddModal() {
+  addModal.classList.add('hidden');
+}
+
+addBtn.addEventListener('click', openAddModal);
+closeAdd.addEventListener('click', closeAddModal);
+cancelAdd.addEventListener('click', closeAddModal);
+addModal.addEventListener('click', (e) => {
+  if (e.target === addModal) closeAddModal();
+});
+
+addForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  addError.classList.add('hidden');
+
+  const code = document.getElementById('addCode').value.trim();
+  const name = document.getElementById('addName').value.trim();
+  const credits = parseInt(document.getElementById('addCredits').value, 10);
+  const semester = document.getElementById('addSemester').value.trim();
+  const description = document.getElementById('addDescription').value.trim();
+
+  if (!code || !name || !semester) {
+    addError.textContent = 'Code, name, and semester are required.';
+    addError.classList.remove('hidden');
+    return;
+  }
+
+  if (isNaN(credits) || credits < 1) {
+    addError.textContent = 'Credits must be at least 1.';
+    addError.classList.remove('hidden');
+    return;
+  }
+
+  try {
+    const res = await fetch(`${API}/staff/modules`, {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ code, name, credits, semester, description }),
+    });
+
+    if (handleAuthFailure(res)) return;
+
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new Error(body.message || 'Failed to create module');
+    }
+
+    closeAddModal();
+
+    // New modules are active — switch to Active tab so it's visible
+    if (currentFilter === 'archived') {
+      currentFilter = 'active';
+      filterTabs.forEach(t => {
+        t.classList.toggle('active', t.dataset.filter === 'active');
+      });
+    }
+
+    loadModules();
+  } catch (err) {
+    addError.textContent = err.message;
+    addError.classList.remove('hidden');
+  }
 });
 
 // ============================================================
@@ -316,7 +395,7 @@ filterTabs.forEach(tab => {
     filterTabs.forEach(t => t.classList.remove('active'));
     tab.classList.add('active');
     currentFilter = tab.dataset.filter;
-    renderModules();
+    loadModules();
   });
 });
 
@@ -327,6 +406,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if (!detailModal.classList.contains('hidden')) closeDetailModal();
   if (!editModal.classList.contains('hidden')) closeEditModal();
+  if (!addModal.classList.contains('hidden')) closeAddModal();
 });
 
 // ============================================================
@@ -345,4 +425,4 @@ function escapeHtml(str) {
 // ============================================================
 //  Init
 // ============================================================
-renderModules();
+loadModules();

@@ -90,7 +90,6 @@ async function loadWelcome() {
 //  Schedule — slots + modules + venues (parallel fetch, map IDs)
 // ============================================================
 let moduleCache = {};   // id -> { code, name, credits }
-let moduleCount = 0;
 
 async function loadSchedule() {
   const titleEl = $('nextClassTitle');
@@ -98,12 +97,15 @@ async function loadSchedule() {
   const pillEl = $('nextClassPill');
   const listEl = $('scheduleList');
   const statClasses = $('statClasses');
-  const statModules = $('statModules');
 
   try {
     const [slotsRes, modulesRes, venuesRes] = await Promise.all([
       fetch(`${API}/timetable/my`, { headers: authHeaders() }),
-      fetch(`${API}/modules`, { headers: authHeaders() }),
+      // NOTE: switched from /modules to /staff/modules so timetable slots
+      // resolve against the modules the staff member actually owns.
+      // If your timetable references a different module table, revert this
+      // line back to `${API}/modules`.
+      fetch(`${API}/staff/modules`, { headers: authHeaders() }),
       fetch(`${API}/venues`, { headers: authHeaders() }),
     ]);
 
@@ -239,8 +241,8 @@ async function loadSchedule() {
 }
 
 // ============================================================
-//  My Modules — list modules for this staff member
-//  Assumes module.lecturerId === currentUserId
+//  My Modules — same endpoint as the modules page
+//  Server scopes by the authenticated staff member.
 // ============================================================
 async function loadModules() {
   const listEl = $('modulesList');
@@ -248,37 +250,23 @@ async function loadModules() {
   if (!listEl) return;
 
   try {
-    const [meRes, modulesRes] = await Promise.all([
-      fetch(`${API}/auth/me`, { headers: authHeaders() }),
-      fetch(`${API}/modules`,  { headers: authHeaders() }),
-    ]);
-    if (redirectIfUnauthorized(meRes)) return;
-    if (!meRes.ok || !modulesRes.ok) throw new Error('Failed to load modules');
+    const res = await fetch(`${API}/staff/modules`, { headers: authHeaders() });
+    if (redirectIfUnauthorized(res)) return;
+    if (!res.ok) throw new Error('Failed to load modules');
 
-    const me = await meRes.json();
-    const all = await modulesRes.json();
+    const modules = await res.json();
 
-    // filter: modules where lecturerId matches me (fall back to all if field is missing)
-    const mine = (all || []).filter(m => {
-      const lecId = m.lecturerId ?? m.lecturer?.id ?? null;
-      return lecId === me.id;
-    });
-
-    if (statModules) statModules.textContent = mine.length;
+    if (statModules) statModules.textContent = modules.length;
 
     listEl.innerHTML = '';
-    if (mine.length === 0) {
-      listEl.innerHTML = '<p style="padding:16px;color:var(--ink-dim);">No modules assigned yet.</p>';
+    if (modules.length === 0) {
+      listEl.innerHTML = '<p style="padding:16px;color:var(--ink-dim);">No modules yet. <a href="staff_modules.html" style="color:var(--tut-red);font-weight:600;">Add one →</a></p>';
       return;
     }
 
     const colors = ['icon-red', 'icon-blue', 'icon-green'];
 
-    mine.slice(0, 4).forEach((m, idx) => {
-      const code = m.code || m.moduleCode || '';
-      const name = m.name || m.moduleName || 'Module';
-      const credits = m.credits || m.creditCount || null;
-
+    modules.slice(0, 4).forEach((m, idx) => {
       const div = document.createElement('div');
       div.className = 'mini-item';
       div.innerHTML = `
@@ -289,8 +277,8 @@ async function loadModules() {
           </svg>
         </div>
         <div class="mini-info">
-          <span class="mini-title">${escapeHtml(code)}${code && name ? ' — ' : ''}${escapeHtml(name)}</span>
-          <span class="mini-sub">${credits ? credits + ' credits' : 'Active module'}</span>
+          <span class="mini-title">${escapeHtml(m.code)}${m.code && m.name ? ' — ' : ''}${escapeHtml(m.name)}</span>
+          <span class="mini-sub">${m.credits ? m.credits + ' credits' : 'Active module'}${m.semester ? ' · ' + escapeHtml(m.semester) : ''}</span>
         </div>
       `;
       listEl.appendChild(div);

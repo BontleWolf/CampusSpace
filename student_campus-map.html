@@ -146,116 +146,25 @@
     <section class="welcome">
       <div>
         <h1>Campus Map</h1>
-        <p class="welcome-sub">Tshwane University of Technology — Pretoria Campus</p>
+        <p class="welcome-sub" id="campusSub">Tshwane University of Technology — Pretoria Campus</p>
       </div>
     </section>
 
     <!-- Map card -->
     <section class="card map-card">
 
-      <!-- Tab switcher -->
-      <div class="map-tabs">
-        <button class="map-tab active" data-view="overhead">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/>
-            <line x1="8" y1="2" x2="8" y2="18"/>
-            <line x1="16" y1="6" x2="16" y2="22"/>
-          </svg>
-          <span>Overhead View</span>
-        </button>
-        <button class="map-tab" data-view="street">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="10"/>
-            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
-            <line x1="2" y1="12" x2="22" y2="12"/>
-          </svg>
-          <span>Street View</span>
-        </button>
+      <div class="campus-image-wrap">
+        <img
+          src=""
+          alt="Campus map"
+          class="campus-image"
+          id="campusImage"
+        />
       </div>
 
-      <!-- Map viewport -->
-      <div class="map-viewport">
-
-        <!-- Overhead view -->
-        <div class="map-frame active" id="viewOverhead">
-          <div class="map-placeholder" id="overheadPlaceholder">
-            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/>
-            </svg>
-            <p>Google Maps API key required</p>
-            <small>See instructions in the code comments</small>
-          </div>
-          <iframe
-            id="overheadIframe"
-            src="https://www.google.com/maps/embed/v1/place?key=YOUR_API_KEY_HERE&q=Tshwane+University+of+Technology+Pretoria&maptype=satellite&zoom=17"
-            allowfullscreen
-            loading="lazy"
-            referrerpolicy="no-referrer-when-downgrade"
-            style="display:none;">
-          </iframe>
-        </div>
-
-        <!-- Street view -->
-        <div class="map-frame" id="viewStreet">
-          <div class="map-placeholder">
-            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="10"/>
-              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
-              <line x1="2" y1="12" x2="22" y2="12"/>
-            </svg>
-            <p>Google Maps API key required</p>
-            <small>See instructions in the code comments</small>
-          </div>
-          <iframe
-            id="streetIframe"
-            src="https://www.google.com/maps/embed/v1/streetview?key=YOUR_API_KEY_HERE&location=-25.7479,28.2293&heading=210&pitch=10&fov=80"
-            allowfullscreen
-            loading="lazy"
-            referrerpolicy="no-referrer-when-downgrade"
-            style="display:none;">
-          </iframe>
-        </div>
-
-      </div>
-
-      <!-- Hint -->
       <p class="map-hint">
-        💡 Use <strong>Overhead View</strong> to find a building, then switch to
-        <strong>Street View</strong> to see it from ground level.
+        💡 Campus layout of the <span id="campusNameHint">Pretoria</span> campus.
       </p>
-
-      <!-- Quick links -->
-      <div class="quick-places">
-        <button class="quick-place-btn" data-place="Building 5">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4"/>
-          </svg>
-          Building 5 — ICT
-        </button>
-        <button class="quick-place-btn" data-place="Library">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
-            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
-          </svg>
-          Main Library
-        </button>
-        <button class="quick-place-btn" data-place="Main Hall">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
-          </svg>
-          Main Hall
-        </button>
-        <button class="quick-place-btn" data-place="Cafeteria">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M18 8h1a4 4 0 0 1 0 8h-1"/>
-            <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/>
-            <line x1="6" y1="1" x2="6" y2="4"/>
-            <line x1="10" y1="1" x2="10" y2="4"/>
-            <line x1="14" y1="1" x2="14" y2="4"/>
-          </svg>
-          Cafeteria
-        </button>
-      </div>
 
     </section>
 

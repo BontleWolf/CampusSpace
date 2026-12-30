@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Campus Map — Campus Space Staff</title>
   <link rel="stylesheet" href="css/student_dashboard.css" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="css/staff_campus-map.css" />
 </head>
 <body>
@@ -129,42 +128,30 @@
     <section class="welcome">
       <div>
         <h1>Campus Map</h1>
-        <p class="welcome-sub">Tshwane University of Technology — Pretoria Campus</p>
+        <p class="welcome-sub" id="campusSub">Tshwane University of Technology — Pretoria Campus</p>
       </div>
     </section>
 
     <!-- Map card -->
     <section class="card map-card">
 
-      <!-- Toolbar -->
-      <div class="map-toolbar">
-        <div class="map-legend">
-          <span class="legend-item"><span class="legend-dot dot-building"></span>Building</span>
-          <span class="legend-item"><span class="legend-dot dot-lab"></span>Lab</span>
-          <span class="legend-item"><span class="legend-dot dot-service"></span>Service</span>
-          <span class="legend-item"><span class="legend-dot dot-venue"></span>Venue</span>
-        </div>
-        <div class="map-stats">
-          <span id="placeCount">0</span> places on map
-        </div>
+      <div class="campus-image-wrap">
+        <img
+          src=""
+          alt="Campus map"
+          class="campus-image"
+          id="campusImage"
+        />
       </div>
 
-      <!-- Map viewport -->
-      <div class="map-viewport">
-        <div id="campusMap"></div>
-      </div>
-
-      <!-- Hint -->
       <p class="map-hint">
-        💡 Click any marker to see details. To add or edit places, go to
-        <a href="staff_directory.html" style="color: var(--tut-red); font-weight: 600;">Directory → Places</a>.
+        💡 Campus layout of the <span id="campusNameHint">Pretoria</span> campus.
       </p>
 
     </section>
 
   </main>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="js/staff_campus-map.js"></script>
 </body>
 </html>
